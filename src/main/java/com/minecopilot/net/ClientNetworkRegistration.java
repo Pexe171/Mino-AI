@@ -1,0 +1,19 @@
+package com.minecopilot.net;
+
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+/**
+ * Registro dos pacotes cliente->servidor de resposta.
+ *
+ * <p>Classe carregada apenas no cliente; referencia o handler que usa
+ * {@code net.minecraft.client} sem quebrar o servidor dedicado.</p>
+ */
+final class ClientNetworkRegistration {
+    private ClientNetworkRegistration() {
+    }
+
+    static void register(PayloadRegistrar registrar) {
+        registrar.playToClient(AssistantReplyPayload.TYPE, AssistantReplyPayload.CODEC,
+                com.minecopilot.client.ClientPayloadHandlers::handleReply);
+    }
+}
