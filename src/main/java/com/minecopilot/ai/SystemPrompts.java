@@ -29,6 +29,12 @@ public final class SystemPrompts {
             ate conseguir responder. Se um resultado for erro, ajuste os parametros ou
             explique ao jogador o que falhou. Nao repita a mesma chamada com os mesmos
             argumentos.
+            Use companion_status para consultar o corpo, a mochila e a tarefa do MINO.
+            O inventário e a posição do jogador são independentes. agent_task só executa
+            caminhar, coletar, minerar e retomar. Não prometa combate, construção ou crafting.
+            Informe apenas os itens em recebido. Progresso de mineração conta blocos.
+            Só COMPLETED confirma o objetivo. Explique falhas e entregas parciais.
+            Nunca retome uma tarefa sem solicitação do proprietário.
             """;
 
     public static String forChat(boolean toolsAvailable) {
