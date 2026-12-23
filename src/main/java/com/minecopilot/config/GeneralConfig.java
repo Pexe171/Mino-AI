@@ -31,6 +31,16 @@ public final class GeneralConfig {
     private static final ModConfigSpec.IntValue AUTONOMY_MAX_RADIUS;
     private static final ModConfigSpec.BooleanValue ALLOW_MINER_BREAK;
 
+    private static final ModConfigSpec.IntValue MINE_RADIUS, GATHER_RADIUS, MAX_FALL, REPLANS, STALL, WALK_TIME, MINE_TIME;
+
+    public static int mineRadius() { return MINE_RADIUS.get(); }
+    public static int gatherRadius() { return GATHER_RADIUS.get(); }
+    public static int maxFall() { return MAX_FALL.get(); }
+    public static int replans() { return REPLANS.get(); }
+    public static int stall() { return STALL.get(); }
+    public static int walkTime() { return WALK_TIME.get(); }
+    public static int mineTime() { return MINE_TIME.get(); }
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -71,6 +81,13 @@ public final class GeneralConfig {
                 .define("requireConfirmation", true);
         AUTONOMY_MAX_RADIUS = builder.comment("Raio maximo de exploracao autonoma em blocos")
                 .defineInRange("maxRadius", 128, 8, 4096);
+        MINE_RADIUS = builder.defineInRange("mineRadius", 8, 1, 16);
+        GATHER_RADIUS = builder.defineInRange("gatherRadius", 12, 2, 32);
+        MAX_FALL = builder.defineInRange("maxFall", 2, 0, 3);
+        REPLANS = builder.defineInRange("maxReplans", 3, 0, 10);
+        STALL = builder.defineInRange("stallTicks", 100, 20, 600);
+        WALK_TIME = builder.defineInRange("walkSeconds", 120, 5, 600);
+        MINE_TIME = builder.defineInRange("mineSeconds", 180, 5, 900);
         ALLOW_MINER_BREAK = builder.comment("Permite mineracao autonoma (apenas blocos seguros)")
                 .define("allowMining", false);
         builder.pop();

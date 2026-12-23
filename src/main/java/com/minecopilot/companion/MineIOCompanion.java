@@ -1,6 +1,12 @@
 package com.minecopilot.companion;
 
 import com.minecopilot.MineCopilot;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -35,7 +41,36 @@ public final class MineIOCompanion extends PathfinderMob {
                     .build(MineCopilot.MOD_ID + ":mino_ai"));
 
     private UUID ownerId;
-    private boolean following = true;
+    private CompanionData.Entry record;
+    private CompanionData data;
+    boolean working;
+
+    public boolean isOwner(Player player) {
+        return player.getUUID().equals(ownerId);
+    }
+
+    public static MineIOCompanion find(ServerPlayer player) {
+        var inventory = CompanionData.get(player.server).entry(player.getUUID()).inventory;
+        var bot = inventory.active;
+        return bot != null && bot.isAlive() && bot.level() == player.level() && bot.isOwner(player) ? bot : null;
+    }
+
+    public void waitHere() {
+        record.following = false;
+        data.setDirty();
+        getNavigation().stop();
+        setDeltaMovement(0, getDeltaMovement().y, 0);
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (level().isClientSide) return InteractionResult.SUCCESS;
+        if (!isOwner(player) || !record.inventory.stillValid(player)) return InteractionResult.FAIL;
+        player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new ChestMenu(
+                MenuType.GENERIC_9x4, id, inventory, record.inventory, 4),
+                Component.literal("MINO AI | 27 + 6")));
+        return InteractionResult.CONSUME;
+    }
 
     private MineIOCompanion(EntityType<? extends MineIOCompanion> type, Level level) {
         super(type, level);
@@ -63,13 +98,18 @@ public final class MineIOCompanion extends PathfinderMob {
     protected void customServerAiStep() {
         super.customServerAiStep();
         var owner = ownerId == null ? null : level().getPlayerByUUID(ownerId);
-        if (owner == null || !owner.isAlive()) {
+        if (owner == null || !owner.isAlive() || record == null || record.inventory.active != this) {
             discard();
             return;
         }
+        if (record.position != blockPosition().asLong()) {
+            record.position = blockPosition().asLong();
+            data.setDirty();
+        }
+        if (working) return;
         getLookControl().setLookAt(owner, 30, 30);
         double distanceSquared = distanceToSqr(owner);
-        if (!following || distanceSquared <= 4 || owner.isSpectator()) {
+        if (!record.following || distanceSquared <= 4 || owner.isSpectator()) {
             getNavigation().stop();
         } else if (tickCount % 10 == 0 && (distanceSquared > 9 || !getNavigation().isDone())) {
             getNavigation().moveTo(owner, 1.15);
@@ -89,7 +129,13 @@ public final class MineIOCompanion extends PathfinderMob {
         var level = player.serverLevel();
         UUID id = UUID.nameUUIDFromBytes(("minecopilot:mino_ai:" + player.getUUID())
                 .getBytes(StandardCharsets.UTF_8));
-        var companion = level.getEntity(id) instanceof MineIOCompanion existing ? existing : null;
+        var data = CompanionData.get(player.server);
+        var record = data.entry(player.getUUID());
+        var companion = find(player);
+        if (companion != null && companion.working) {
+            source.sendFailure(Component.literal("Interrompa a tarefa com P antes de mover o MINO."));
+            return 0;
+        }
         if (action.equals("chamar")) {
             BlockPos spot = findSpot(player);
             if (spot == null) {
@@ -98,7 +144,10 @@ public final class MineIOCompanion extends PathfinderMob {
             }
             if (companion == null) {
                 companion = new MineIOCompanion(TYPE.get(), level);
+                if (record.inventory.active != null) record.inventory.active.discard();
                 companion.ownerId = player.getUUID();
+                companion.data = data;
+                companion.record = record;
                 companion.setUUID(id);
                 companion.moveTo(spot, player.getYRot(), 0);
                 if (!level.addFreshEntity(companion)) {
@@ -108,7 +157,14 @@ public final class MineIOCompanion extends PathfinderMob {
             } else {
                 companion.getNavigation().stop();
                 companion.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
-                companion.following = true;
+
+            }
+            record.inventory.active = companion;
+            record.following = true;
+            record.dimension = level.dimension().location().toString();
+            record.position = spot.asLong();
+            if (record.task != null && record.task.state == CompanionTask.State.PAUSED) {
+                source.sendSuccess(() -> Component.literal("Tarefa pausada: " + record.task.reason), false);
             }
         } else if (companion == null) {
             source.sendFailure(Component.translatable("minecopilot.companion.absent"));
@@ -116,9 +172,10 @@ public final class MineIOCompanion extends PathfinderMob {
         } else if (action.equals("dispensar")) {
             companion.discard();
         } else {
-            companion.following = action.equals("seguir");
-            if (!companion.following) companion.getNavigation().stop();
+            record.following = action.equals("seguir");
+            if (!record.following) companion.getNavigation().stop();
         }
+        data.setDirty();
         source.sendSuccess(() -> Component.translatable("minecopilot.companion." + action), false);
         return 1;
     }
