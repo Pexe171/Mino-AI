@@ -99,7 +99,7 @@ public final class OpenAiFormat {
                 calls.add(new ToolCallSpec(
                         Json.str(call, "id", "call_" + calls.size()),
                         Json.str(fn, "name", ""),
-                        Json.str(fn, "arguments", "{}")));
+                        Json.jsonish(fn, "arguments", "{}")));
             }
         }
         String model = Json.str(root, "model", "");

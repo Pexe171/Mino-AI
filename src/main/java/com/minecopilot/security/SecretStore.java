@@ -105,13 +105,47 @@ public final class SecretStore {
 
     private void restrictPermissions() {
         try {
+            if (!Files.exists(file)) return;
             if (Files.getFileStore(file.getParent()).supportsFileAttributeView("posix")) {
                 Set<PosixFilePermission> perms = EnumSet.of(
                         PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
                 Files.setPosixFilePermissions(file, perms);
+            } else if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
+                try {
+                    restrictWindowsAcl();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
         } catch (IOException | RuntimeException ignored) {
-            // Windows/FS sem POSIX: as ACL herdadas do perfil do usuario aplicam.
+            // FS sem suporte: ACL herdadas do perfil do usuario aplicam.
         }
+    }
+
+    /**
+     * Remove heranca e concede acesso apenas ao usuario atual no Windows.
+     *
+     * <p>Sem isso o arquivo de chaves herdaria permissoes da pasta pai e poderia
+     * ser lido por outros usuarios da mesma maquina.</p>
+     */
+    private void restrictWindowsAcl() throws IOException, InterruptedException {
+        String user = System.getProperty("user.name", "");
+        if (user.isBlank()) return;
+        String path = file.toAbsolutePath().toString();
+        boolean removed = runIcacls(new String[]{path, "/inheritance:r"});
+        boolean granted = runIcacls(new String[]{path, "/grant:r", user + ":F"});
+        if (!removed || !granted) {
+            com.minecopilot.MineCopilot.LOGGER.warn(
+                    "Nao foi possivel restringir as permissoes de {}; proteja o arquivo manualmente", file);
+        }
+    }
+
+    private static boolean runIcacls(String[] arguments) throws IOException, InterruptedException {
+        String[] command = new String[arguments.length + 1];
+        command[0] = "icacls";
+        System.arraycopy(arguments, 0, command, 1, arguments.length);
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        process.getInputStream().readAllBytes();
+        return process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0;
     }
 }

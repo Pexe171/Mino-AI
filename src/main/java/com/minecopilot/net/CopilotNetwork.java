@@ -6,7 +6,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** Registro dos pacotes de rede do mod. */
 public final class CopilotNetwork {
-    public static final String PROTOCOL = "1";
+    public static final String PROTOCOL = "2";
 
     private CopilotNetwork() {}
 
@@ -15,6 +15,12 @@ public final class CopilotNetwork {
         registrar.playToServer(AskPayload.TYPE, AskPayload.CODEC, ServerPayloadHandlers::handleAsk);
         registrar.playToServer(EmergencyStopPayload.TYPE, EmergencyStopPayload.CODEC,
                 ServerPayloadHandlers::handleStop);
+        registrar.playToServer(ConfirmationReplyPayload.TYPE, ConfirmationReplyPayload.CODEC,
+                ServerPayloadHandlers::handleConfirmation);
+        registrar.playToServer(ClearHistoryPayload.TYPE, ClearHistoryPayload.CODEC,
+                ServerPayloadHandlers::handleClearHistory);
+        registrar.playToServer(HistoryRequestPayload.TYPE, HistoryRequestPayload.CODEC,
+                ServerPayloadHandlers::handleHistoryRequest);
         // O handler do cliente referencia classes exclusivas do cliente; registra-lo
         // em um metodo separado garante que o servidor dedicado nunca as carregue.
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {

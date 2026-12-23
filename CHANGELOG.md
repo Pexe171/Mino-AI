@@ -15,6 +15,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 - Orquestrador com loop de ferramentas multi-etapas, limite de iteracoes e deteccao de repeticao.
 - Sistema de ferramentas com schema JSON, validacao, permissoes, confirmacao e cancelamento.
 - Ferramentas iniciais: `player_status`, `search_items`, `lookup_recipes`, `list_mods`, `nearby_entities`, `waypoints`, `navigate_to`.
+- Ferramentas de entorno e agente: `scan_surroundings` e `agent_task` (caminhar, minerar, coletar, combater).
 - Pathfinding seguro (A*) que evita lava, quedas e perigos, com limite de nos.
 - Indexador de mods com adaptadores por prioridade e leitura somente-leitura de jars (sem executar codigo).
 - Interface de chat no jogo (tecla K), teclas de voz (V) e parada de emergencia (P).
@@ -23,8 +24,22 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 - Testes unitarios de formatos de provedor, validacao de ferramentas, permissoes, cache, rate limit, uso de tokens e contexto.
 - Documentacao inicial em portugues.
 
+### Agente autonomo e integracao (mesma versao, apos revisao)
+- Fila de tarefas do agente com timeout, uma tarefa por vez e execucao sem travar o tick.
+- Tarefas reais: caminhar por rota segura, coletar itens, combater monstros hostis com recuo
+  em vida baixa e minerar blocos seguros (desativado por padrao).
+- Parada de emergencia que cancela a pergunta em andamento, a tarefa do agente e as
+  confirmacoes pendentes de uma so vez.
+- Historico de conversa por jogador persistido no `MemoryStore`, recarregado ao abrir a tela
+  do chat e apagado pelo botao Limpar (tambem no servidor).
+- Confirmacao real de acoes perigosas: o servidor envia o pedido, a tela mostra Sim/Nao e o
+  modelo espera a resposta (com expiracao) em vez de assumir aprovacao.
+- Permissao que depende dos argumentos da ferramenta, com teto configuravel em `tools.maxPermission`.
+- Botao e linha de consumo (requisicoes, tokens, custo estimado) na tela do chat.
+- Persistencia do historico de consumo em disco (`minecopilot/usage.json`).
+
 ### Pendente
-- Persistencia do historico de consumo em disco entre reinicios.
 - TTS completo (sintese e reproducao).
-- Habilidades autonomas de mineracao/combate/construcao (somente navegacao implementada).
+- Construcao autonoma de estruturas e combate avancado (escudo, pocao).
 - Tela de configuracao customizada de provedores dentro do jogo.
+- Provedores de embeddings reais.

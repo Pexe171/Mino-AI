@@ -1,6 +1,7 @@
 package com.minecopilot.client;
 
 import com.minecopilot.net.AssistantReplyPayload;
+import com.minecopilot.net.ConfirmRequestPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.ArrayList;
@@ -9,8 +10,8 @@ import java.util.List;
 /** Recebe respostas do servidor no cliente e atualiza a tela aberta. */
 public final class ClientPayloadHandlers {
     private static final List<ChatEntry> HISTORY = new ArrayList<>();
-    private static volatile String pendingProvider = "";
     private static volatile boolean thinking;
+    private static volatile String pendingConfirmation = "";
 
     private ClientPayloadHandlers() {}
 
@@ -24,6 +25,12 @@ public final class ClientPayloadHandlers {
                 case "response" -> {
                     thinking = false;
                     append(new ChatEntry(ChatEntry.Kind.ASSISTANT, payload.text(), payload.actions()));
+                    if (!payload.metrics().isBlank()) {
+                        ClientStatusBar.setMetrics(payload.metrics());
+                    }
+                    if (com.minecopilot.config.VoiceConfig.autoSpeak()) {
+                        speakInBackground(payload.text());
+                    }
                 }
                 case "error" -> {
                     thinking = false;
@@ -33,10 +40,66 @@ public final class ClientPayloadHandlers {
                     // tipo desconhecido: ignore para compatibilidade futura
                 }
             }
-            if (net.minecraft.client.Minecraft.getInstance().screen instanceof ChatScreen screen) {
-                screen.refresh();
-            }
+            refreshScreen();
         });
+    }
+
+    /** O servidor pede o "sim" ou "nao" do jogador antes de uma acao perigosa. */
+    public static void handleConfirmRequest(ConfirmRequestPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            pendingConfirmation = payload.description();
+            append(new ChatEntry(ChatEntry.Kind.CONFIRM,
+                    "Confirmar: " + payload.description() + " (" + payload.toolName() + ")", ""));
+            refreshScreen();
+        });
+    }
+
+    /** O servidor envia o historico salvo ao abrir a tela. */
+    public static void handleHistory(com.minecopilot.net.HistoryPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            boolean hadAny = false;
+            for (com.minecopilot.net.HistoryPayload.Entry entry : payload.entries()) {
+                hadAny = true;
+                append(new ChatEntry("assistant".equals(entry.role())
+                        ? ChatEntry.Kind.ASSISTANT : ChatEntry.Kind.USER, entry.text(), ""));
+            }
+            if (!hadAny) {
+                append(new ChatEntry(ChatEntry.Kind.SYSTEM,
+                        "Nenhuma conversa anterior neste mundo.", ""));
+            }
+            refreshScreen();
+        });
+    }
+
+    /** Responde a confirmacao pendente (botoes da tela). */
+    static void answerConfirmation(boolean approved) {
+        pendingConfirmation = "";
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new com.minecopilot.net.ConfirmationReplyPayload(approved));
+        append(new ChatEntry(ChatEntry.Kind.SYSTEM,
+                approved ? "Acao aprovada." : "Acao negada.", ""));
+        refreshScreen();
+    }
+
+    static String pendingConfirmation() {
+        return pendingConfirmation;
+    }
+
+    private static void speakInBackground(String text) {
+        Thread thread = new Thread(() -> {
+            String error = TextToSpeech.speak(text);
+            if (!error.isEmpty()) {
+                append(new ChatEntry(ChatEntry.Kind.SYSTEM, error, ""));
+            }
+        }, "MineCopilot-TTS");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void refreshScreen() {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof ChatScreen screen) {
+            screen.refresh();
+        }
     }
 
     static synchronized void append(ChatEntry entry) {
@@ -48,6 +111,7 @@ public final class ClientPayloadHandlers {
         return List.copyOf(HISTORY);
     }
 
+    /** Limpa apenas a tela; o historico salvo no servidor e apagado a parte. */
     static synchronized void clearHistory() {
         HISTORY.clear();
     }
@@ -58,13 +122,5 @@ public final class ClientPayloadHandlers {
 
     static void setThinking(boolean value) {
         thinking = value;
-    }
-
-    public static void setPendingProvider(String provider) {
-        pendingProvider = provider;
-    }
-
-    public static String providerLabel() {
-        return pendingProvider;
     }
 }

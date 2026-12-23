@@ -1,28 +1,22 @@
 {
-  "minecopilot": {
-    "chat": {
-      "title": "MineCopilot AI",
-      "placeholder": "Pergunte algo...",
-      "send": "Enviar",
-      "clear": "Limpar historico",
-      "settings": "Configuracoes",
-      "thinking": "Pensando...",
-      "provider": "Provedor: %s",
-      "no_provider": "Nenhum provedor configurado",
-      "error": "Erro: %s",
-      "empty": "Nenhuma mensagem ainda. Pressione K para conversar."
-    },
-    "key": {
-      "open_chat": "Abrir MineCopilot",
-      "push_to_talk": "Falar",
-      "emergency_stop": "Parar agente"
-    },
-    "category": {
-      "general": "Geral",
-      "ai": "Inteligencia Artificial",
-      "voice": "Voz",
-      "tools": "Ferramentas",
-      "autonomy": "Autonomia"
-    }
-  }
+  "key.minecopilot.open_chat": "Open MineCopilot",
+  "key.minecopilot.push_to_talk": "Push to talk",
+  "key.minecopilot.emergency_stop": "Stop agent",
+  "key.categories.minecopilot": "MineCopilot AI",
+  "minecopilot.chat.title": "MineCopilot AI",
+  "minecopilot.chat.placeholder": "Ask something...",
+  "minecopilot.chat.send": "Send",
+  "minecopilot.chat.clear": "Clear history",
+  "minecopilot.chat.settings": "Settings",
+  "minecopilot.chat.thinking": "Thinking...",
+  "minecopilot.chat.provider": "Provider: %s",
+  "minecopilot.chat.no_provider": "No provider configured",
+  "minecopilot.chat.error": "Error: %s",
+  "minecopilot.chat.empty": "No messages yet. Press K to chat.",
+  "minecopilot.chat.confirm": "Confirm action",
+  "minecopilot.chat.approve": "Yes, run it",
+  "minecopilot.chat.deny": "No",
+  "minecopilot.chat.stop_agent": "Stop agent",
+  "minecopilot.chat.history_cleared": "Conversation history cleared.",
+  "minecopilot.chat.no_history": "No earlier conversation in this world."
 }

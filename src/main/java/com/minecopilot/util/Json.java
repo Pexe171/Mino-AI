@@ -40,6 +40,19 @@ public final class Json {
         return e == null || e.isJsonNull() ? fallback : e.getAsString();
     }
 
+    /**
+     * Le um campo que pode vir como string JSON ou como objeto/array JSON.
+     *
+     * <p>Algumas APIs (e modelos) devolvem os argumentos de ferramenta como
+     * objeto em vez de string; ambos os formatos sao normalizados para texto.</p>
+     */
+    public static String jsonish(JsonObject object, String key, String fallback) {
+        JsonElement e = object.get(key);
+        if (e == null || e.isJsonNull()) return fallback;
+        if (e.isJsonPrimitive()) return e.getAsString();
+        return COMPACT.toJson(e);
+    }
+
     public static int integer(JsonObject object, String key, int fallback) {
         JsonElement e = object.get(key);
         return e == null || e.isJsonNull() ? fallback : e.getAsInt();

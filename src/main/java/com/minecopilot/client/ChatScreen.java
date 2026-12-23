@@ -1,6 +1,8 @@
 package com.minecopilot.client;
 
 import com.minecopilot.net.AskPayload;
+import com.minecopilot.net.ClearHistoryPayload;
+import com.minecopilot.net.EmergencyStopPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -26,6 +28,8 @@ public final class ChatScreen extends Screen {
 
     private EditBox input;
     private int scroll;
+    private Button approveButton;
+    private Button denyButton;
 
     public ChatScreen() {
         super(Component.translatable("minecopilot.chat.title"));
@@ -48,16 +52,27 @@ public final class ChatScreen extends Screen {
                 .build());
 
         addRenderableWidget(Button.builder(Component.translatable("minecopilot.chat.clear"),
-                        b -> ClientPayloadHandlers.clearHistory())
-                .bounds(left + PADDING, inputY + INPUT_HEIGHT + 6, 110, BUTTON_HEIGHT)
+                        b -> clearHistory())
+                .bounds(left + PADDING, inputY + INPUT_HEIGHT + 6, 100, BUTTON_HEIGHT)
+                .build());
+
+        approveButton = addRenderableWidget(Button.builder(Component.literal("Sim"),
+                        b -> ClientPayloadHandlers.answerConfirmation(true))
+                .bounds(left + PADDING + 106, inputY + INPUT_HEIGHT + 6, 60, BUTTON_HEIGHT)
+                .build());
+        denyButton = addRenderableWidget(Button.builder(Component.literal("Nao"),
+                        b -> ClientPayloadHandlers.answerConfirmation(false))
+                .bounds(left + PADDING + 170, inputY + INPUT_HEIGHT + 6, 60, BUTTON_HEIGHT)
                 .build());
 
         addRenderableWidget(Button.builder(Component.literal("Parar agente"), b -> stopAgent())
-                .bounds(left + PADDING + 116, inputY + INPUT_HEIGHT + 6, 110, BUTTON_HEIGHT)
+                .bounds(left + PADDING + 236, inputY + INPUT_HEIGHT + 6, 110, BUTTON_HEIGHT)
                 .build());
 
         setInitialFocus(input);
         refresh();
+        // Recarrega a conversa salva no servidor (se houver).
+        PacketDistributor.sendToServer(new com.minecopilot.net.HistoryRequestPayload());
     }
 
     private void send() {
@@ -70,8 +85,13 @@ public final class ChatScreen extends Screen {
         scroll = 0;
     }
 
+    private void clearHistory() {
+        ClientPayloadHandlers.clearHistory();
+        PacketDistributor.sendToServer(new ClearHistoryPayload());
+    }
+
     private void stopAgent() {
-        PacketDistributor.sendToServer(new com.minecopilot.net.EmergencyStopPayload());
+        PacketDistributor.sendToServer(new EmergencyStopPayload());
     }
 
     @Override
@@ -90,6 +110,13 @@ public final class ChatScreen extends Screen {
         graphics.fill(left, top, left + panelWidth, bottom, 0xC0101010);
         graphics.drawString(this.font, this.title, left + PADDING, top + PADDING, 0xFFFFFF);
 
+        // Consumo da sessao (tokens, custo estimado e provedor ativo).
+        String costLabel = ClientStatusBar.label();
+        if (!costLabel.isBlank()) {
+            graphics.drawString(this.font, costLabel,
+                    left + panelWidth - PADDING - this.font.width(costLabel), top + PADDING, 0x9FE0A0);
+        }
+
         int lineY = top + PADDING + 16;
         List<ChatEntry> history = ClientPayloadHandlers.history();
         int maxLines = (bottom - lineY - PADDING) / (this.font.lineHeight + 2);
@@ -102,12 +129,14 @@ public final class ChatScreen extends Screen {
                 case ASSISTANT -> 0xFFFFFF;
                 case SYSTEM -> 0x9090FF;
                 case ERROR -> 0xFF7070;
+                case CONFIRM -> 0xFFD060;
             };
             String prefix = switch (entry.kind()) {
                 case USER -> "Voce: ";
                 case ASSISTANT -> "Copilot: ";
                 case SYSTEM -> "";
                 case ERROR -> "Erro: ";
+                case CONFIRM -> "";
             };
             for (String line : wrap(prefix + entry.text(), panelWidth - PADDING * 2)) {
                 if (lineY >= bottom - PADDING) break;
@@ -182,6 +211,8 @@ public final class ChatScreen extends Screen {
     }
 
     void refresh() {
-        // render() le o historico a cada frame; nada a atualizar alem do scroll.
+        boolean pending = !ClientPayloadHandlers.pendingConfirmation().isEmpty();
+        if (approveButton != null) approveButton.visible = pending;
+        if (denyButton != null) denyButton.visible = pending;
     }
 }

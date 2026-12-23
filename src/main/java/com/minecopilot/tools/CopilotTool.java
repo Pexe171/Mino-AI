@@ -9,7 +9,7 @@ import java.util.Map;
  *
  * <p>O executor chama {@link #execute} sempre na thread correta do jogo e com
  * os parametros ja validados. Implementacoes devem ser rapidas: trabalho longo
- * deve ser delegado a executores de fundo.
+ * deve ser delegado a executores de fundo.</p>
  */
 public interface CopilotTool {
     String name();
@@ -22,6 +22,16 @@ public interface CopilotTool {
     PermissionLevel permission();
 
     ToolResult execute(ToolContext context, Map<String, Object> arguments);
+
+    /**
+     * Nivel de permissao considerando os argumentos ja validados.
+     *
+     * <p>Permite que uma ferramenta generica (como o agente) exija mais para
+     * acoes que alteram o mundo. O padrao ignora os argumentos.</p>
+     */
+    default PermissionLevel permission(Map<String, Object> arguments) {
+        return permission();
+    }
 
     /** Se a ferramenta so pode rodar no servidor logico. */
     default boolean serverOnly() {

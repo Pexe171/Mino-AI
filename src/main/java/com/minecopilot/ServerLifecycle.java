@@ -39,6 +39,7 @@ import java.util.concurrent.Executors;
 public final class ServerLifecycle {
     private static final Map<MinecraftServer, AssistantService> SERVICES = new ConcurrentHashMap<>();
     private static final Map<MinecraftServer, ExecutorService> EXECUTORS = new ConcurrentHashMap<>();
+    private static final Map<MinecraftServer, Path> USAGE_FILES = new ConcurrentHashMap<>();
 
     public static AssistantService get(MinecraftServer server) {
         return SERVICES.get(server);
@@ -66,6 +67,9 @@ public final class ServerLifecycle {
         KnowledgeIndexer indexer = new KnowledgeIndexer(knowledge, indexState, adapters);
 
         AssistantService service = new AssistantService(server, secrets, memory, knowledge, indexState, executor);
+        Path usageFile = dataDir.resolve("usage.json");
+        service.usage().load(com.minecopilot.ai.usage.UsagePersistence.load(usageFile));
+        USAGE_FILES.put(server, usageFile);
         SERVICE_INDEXERS.put(server, indexer);
         SERVICES.put(server, service);
 
@@ -79,7 +83,12 @@ public final class ServerLifecycle {
     public void onServerStopped(ServerStoppedEvent event) {
         MinecraftServer server = event.getServer();
         AssistantService service = SERVICES.remove(server);
+        Path usageFile = USAGE_FILES.remove(server);
         if (service != null) {
+            service.approvals().denyAll("Servidor encerrado");
+            if (usageFile != null) {
+                com.minecopilot.ai.usage.UsagePersistence.save(service.usage(), usageFile);
+            }
             try {
                 service.memory().close();
             } catch (Exception e) {
@@ -92,8 +101,23 @@ public final class ServerLifecycle {
     }
 
     @SubscribeEvent
+    public void onPlayerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) return;
+        AssistantService service = SERVICES.get(player.getServer());
+        if (service != null) service.onPlayerLeft(player);
+    }
+
+    @SubscribeEvent
     public void onTick(ServerTickEvent.Post event) {
-        // Reservado para o agente autonomo (passos por tick com orcamento).
+        MinecraftServer server = event.getServer();
+        AssistantService service = SERVICES.get(server);
+        if (service != null) {
+            service.tickAutonomy();
+            Path usageFile = USAGE_FILES.get(server);
+            if (usageFile != null) {
+                com.minecopilot.ai.usage.UsagePersistence.saveIfDue(service.usage(), usageFile);
+            }
+        }
     }
 
     /** SQLite quando disponivel; JSON como fallback transparente. */

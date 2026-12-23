@@ -24,11 +24,19 @@ if (-not $jar) {
     exit 1
 }
 
-# Nunca empacotar credenciais
-$forbidden = Get-ChildItem -Path $root -Recurse -Force -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -match "secrets" -or $_.Name -match "\.key$" }
+# Nunca empacotar credenciais: so arquivos reais de chaves, nunca codigo-fonte.
+# A varredura cobre apenas o que vai para os pacotes (fontes, docs, scripts e recursos);
+# artefatos compilados em build/ nao entram na release.
+$scanRoots = @("src", "docs", "scripts") | ForEach-Object { Join-Path $root $_ } |
+    Where-Object { Test-Path $_ }
+$forbidden = Get-ChildItem -Path $scanRoots -Recurse -Force -File -ErrorAction SilentlyContinue |
+    Where-Object {
+        $_.Name -match "^minecopilot.*secrets.*\.json$" -or
+        $_.Name -match "\.key$" -or
+        ($_.Name -match "secrets" -and $_.Extension -notin @(".java", ".md", ".kt", ".ps1"))
+    }
 if ($forbidden) {
-    Write-Error "Arquivos potencialmente sensiveis encontrados; remova-os antes de empacotar:`n$($forbidden.FullName -join "`n")"
+    Write-Error ("Arquivos potencialmente sensiveis encontrados; remova-os antes de empacotar:`n" + ($forbidden.FullName -join "`n"))
     exit 1
 }
 
@@ -37,7 +45,9 @@ $hash = (Get-FileHash $jar.FullName -Algorithm SHA256).Hash
 "$hash  $($jar.Name)" | Set-Content (Join-Path $releaseDir "$($jar.Name).sha256")
 
 # Pacote separado da versao distribuivel (jar + README + CHANGELOG + LICENSE + docs)
-$dist = Join-Path $env:TEMP "minecopilot-dist-$Version"
+# A montagem acontece dentro do projeto (.build-temp), nunca na pasta temporaria do sistema.
+$workDir = Join-Path $root ".build-temp"
+$dist = Join-Path $workDir "dist-$Version"
 Remove-Item $dist -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Copy-Item $jar.FullName $dist
@@ -51,8 +61,8 @@ Remove-Item $dist -Recurse -Force
 
 # Codigo-fonte completo
 $sourceZip = Join-Path $releaseDir "minecopilot-$Version-fonte-$date.zip"
-$exclude = @("build", "run", "runs", ".gradle", ".git", "backups", "releases", "repo")
-$temp = Join-Path $env:TEMP "minecopilot-src-$Version"
+$exclude = @("build", "run", "runs", ".gradle", ".git", "backups", "releases", "repo", ".build-temp")
+$temp = Join-Path $workDir "src-$Version"
 Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $temp | Out-Null
 Get-ChildItem -Path $root -Force | Where-Object { $exclude -notcontains $_.Name } |

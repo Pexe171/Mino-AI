@@ -10,6 +10,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Executa ferramentas solicitadas pela IA, uma etapa por vez.
@@ -17,7 +18,9 @@ import java.util.concurrent.Executor;
  * <p>Garantias:</p>
  * <ul>
  *   <li>Validacao de schema antes de qualquer efeito.</li>
- *   <li>Checagem de permissao e, quando exigido, confirmacao do jogador.</li>
+ *   <li>Checagem de permissao (inclusive a que depende dos argumentos) e, quando
+ *       exigido, confirmacao explicita do jogador: a resposta da IA espera a
+ *       decisao real, nunca assume aprovacao.</li>
  *   <li>Execucao na thread do servidor do jogo (o {@code serverExecutor}
  *       deve despachar para {@code MinecraftServer}).</li>
  *   <li>Timeout por ferramenta e cancelamento imediato pelo botao de
@@ -27,6 +30,9 @@ import java.util.concurrent.Executor;
  * </ul>
  */
 public final class ToolExecutor {
+    /** Tempo maximo aguardando o jogador confirmar (o servico expira antes). */
+    private static final long CONFIRMATION_TIMEOUT_SECONDS = 180;
+
     private final ToolRegistry registry;
     private final Executor serverExecutor;
     private final int maxRepeats;
@@ -65,22 +71,28 @@ public final class ToolExecutor {
         }
 
         PermissionManager permissions = registry.permissions();
-        if (!permissions.isAllowed(toolName, tool.permission())) {
+        // O nivel pode depender dos argumentos (ex.: minerar exige alterar o mundo).
+        PermissionLevel requested = tool.permission(args);
+        if (!permissions.isAllowed(toolName, requested)) {
             return CompletableFuture.completedFuture(ToolResult.denied(
-                    "Permissao negada para " + toolName + " (" + tool.permission().label() + ")"));
+                    "Permissao negada para " + toolName + " (" + requested.label() + ")"));
         }
 
         CompletableFuture<ToolResult> result = new CompletableFuture<>();
-        PermissionLevel effective = permissions.limitFor(toolName, tool.permission());
+        PermissionLevel effective = permissions.limitFor(toolName, requested);
         Runnable run = () -> runOnServer(tool, args, context, result);
 
         if (effective.requiresConfirmation()) {
-            // O handler guarda a acao; quando o jogador confirma, ela roda na thread do servidor.
-            boolean pending = permissions.requestApproval(toolName, tool.permission(),
-                    tool.describeAction(args),
-                    () -> serverExecutor.execute(run));
-            if (pending) {
-                result.complete(ToolResult.denied("Acao aguardando confirmacao do jogador"));
+            PermissionManager.Approval approval = permissions.requestApproval(toolName, requested,
+                    tool.describeAction(args), context.player(),
+                    () -> serverExecutor.execute(run),
+                    reason -> result.complete(ToolResult.denied(reason)));
+            if (approval == PermissionManager.Approval.DENIED) {
+                result.complete(ToolResult.denied("Acao exige confirmacao, mas nao ha como perguntar ao jogador"));
+            } else if (approval == PermissionManager.Approval.PENDING) {
+                // O jogador decide pela interface; se nunca responder, desiste.
+                result.completeOnTimeout(ToolResult.denied("Nenhuma confirmacao do jogador; acao cancelada"),
+                        CONFIRMATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             }
         } else {
             serverExecutor.execute(run);

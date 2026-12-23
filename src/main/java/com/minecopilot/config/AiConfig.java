@@ -26,6 +26,7 @@ public final class AiConfig {
     private static final ModConfigSpec.IntValue MAX_TOKENS;
     private static final ModConfigSpec.IntValue TIMEOUT_SECONDS;
     private static final ModConfigSpec.IntValue MAX_TOOL_ITERATIONS;
+    private static final ModConfigSpec.ConfigValue<String> MAX_PERMISSION;
     private static final ModConfigSpec.BooleanValue ENABLE_TOOLS;
     private static final ModConfigSpec.BooleanValue ENABLE_CACHE;
     private static final ModConfigSpec.IntValue CACHE_TTL_MINUTES;
@@ -105,6 +106,10 @@ public final class AiConfig {
                 .define("enabled", true);
         MAX_TOOL_ITERATIONS = builder.comment("Maximo de etapas de ferramentas por pergunta")
                 .defineInRange("maxIterations", 6, 1, 20);
+        MAX_PERMISSION = builder.comment(
+                        "Nivel maximo que a IA pode solicitar: read, suggest, act, world_modify ou dangerous.",
+                        "world_modify e dangerous sempre pedem confirmacao do jogador antes de executar.")
+                .define("maxPermission", "world_modify");
         builder.pop();
 
         SPEC = builder.build();
@@ -121,6 +126,17 @@ public final class AiConfig {
     public static String toolsModel() { return TOOLS_MODEL.get(); }
     public static boolean toolsEnabled() { return ENABLE_TOOLS.get(); }
     public static int maxToolIterations() { return MAX_TOOL_ITERATIONS.get(); }
+
+    /** Teto de permissao pedido pela IA; valores invalidos caem em ACT. */
+    public static com.minecopilot.security.PermissionLevel maxPermission() {
+        return switch (MAX_PERMISSION.get().toLowerCase(java.util.Locale.ROOT).trim()) {
+            case "read" -> com.minecopilot.security.PermissionLevel.READ;
+            case "suggest" -> com.minecopilot.security.PermissionLevel.SUGGEST;
+            case "world_modify", "worldmodify", "world" -> com.minecopilot.security.PermissionLevel.WORLD_MODIFY;
+            case "dangerous" -> com.minecopilot.security.PermissionLevel.DANGEROUS;
+            default -> com.minecopilot.security.PermissionLevel.ACT;
+        };
+    }
     public static boolean cacheEnabled() { return ENABLE_CACHE.get(); }
     public static int cacheTtlMinutes() { return CACHE_TTL_MINUTES.get(); }
     public static int cacheMaxEntries() { return CACHE_MAX_ENTRIES.get(); }

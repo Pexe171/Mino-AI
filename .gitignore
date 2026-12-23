@@ -25,10 +25,11 @@ desktop.ini
 .DS_Store
 
 # Pacotes gerados
-releases/*.jar
-releases/*.zip
+releases/
 backups/
+.build-temp/
 
 # Credenciais locais (nunca versionar)
 *.key
 secrets/
+minecopilot-secrets*.json

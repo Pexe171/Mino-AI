@@ -70,7 +70,15 @@ repositories {
 dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    // TODO(Fase 5+): sqlite-jdbc empacotado via jarJar
+
+    // Driver SQLite empacotado no jar (jarJar) para a memoria persistente
+    // funcionar na instalacao real; sem ele o mod cai no fallback JSON.
+    jarJar(implementation('org.xerial:sqlite-jdbc:3.49.1.0')) {
+        version {
+            strictly '[3.40.0,4.0.0)'
+            prefer '3.49.1.0'
+        }
+    }
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

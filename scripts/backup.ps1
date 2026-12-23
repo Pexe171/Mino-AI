@@ -10,10 +10,13 @@ $backupDir = Join-Path $root "backups"
 New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
 $zip = Join-Path $backupDir "minecopilot-$Label-$stamp.zip"
 
-$exclude = @("build", "run", "runs", ".gradle", ".git", "backups", "releases", "repo")
+$exclude = @("build", "run", "runs", ".gradle", ".git", "backups", "releases", "repo", ".build-temp")
 $items = Get-ChildItem -Path $root -Force | Where-Object { $exclude -notcontains $_.Name }
 
-$temp = Join-Path $env:TEMP "minecopilot-backup-$stamp"
+# A montagem usa uma pasta interna do projeto (a pasta temporaria do sistema nunca
+# e o destino final nem guarda o estado do projeto).
+$workDir = Join-Path $root ".build-temp"
+$temp = Join-Path $workDir "backup-$stamp"
 New-Item -ItemType Directory -Force -Path $temp | Out-Null
 foreach ($item in $items) {
     Copy-Item -Path $item.FullName -Destination $temp -Recurse -Force -ErrorAction SilentlyContinue

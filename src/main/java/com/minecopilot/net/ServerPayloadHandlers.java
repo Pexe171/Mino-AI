@@ -13,6 +13,8 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  *
  * <p>Toda a logica roda fora do tick (executor de IO) e retorna por
  * {@code server.execute} apenas para enviar a resposta ou ler estado do jogo.
+ * Pacotes que tocam o mundo (agente, confirmacao, parada) entram direto no
+ * enfileiramento do servidor para rodar na thread correta.</p>
  */
 public final class ServerPayloadHandlers {
     private ServerPayloadHandlers() {}
@@ -34,7 +36,13 @@ public final class ServerPayloadHandlers {
                     progress -> context.reply(AssistantReplyPayload.progress(progress)),
                     outcome -> {
                         String actions = String.join("\n", outcome.toolLog());
-                        context.reply(AssistantReplyPayload.response(outcome.text(), actions));
+                        // Consumo e provedor ativo: o cliente so exibe, nunca calcula custo.
+                        var snapshot = service.usage().snapshot();
+                        String metrics = String.format(java.util.Locale.ROOT,
+                                "%s | %d req | %d tokens | US$ %.4f",
+                                service.provider().displayName(), snapshot.requests(),
+                                snapshot.inputTokens() + snapshot.outputTokens(), snapshot.costUsd());
+                        context.reply(AssistantReplyPayload.response(outcome.text(), actions, metrics));
                     }).exceptionally(error -> {
                 Throwable cause = error.getCause() == null ? error : error.getCause();
                 String friendly = AssistantEngine.friendlyError(cause);
@@ -49,10 +57,40 @@ public final class ServerPayloadHandlers {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) return;
             AssistantService service = ServerLifecycle.get(player.getServer());
-            boolean stopped = service != null && service.emergencyStop();
+            boolean stopped = service != null && service.emergencyStop(player);
             context.reply(AssistantReplyPayload.progress(stopped
                     ? "Agente interrompido."
                     : "Nenhum agente em execucao."));
+        });
+    }
+
+    public static void handleConfirmation(ConfirmationReplyPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) return;
+            AssistantService service = ServerLifecycle.get(player.getServer());
+            if (service != null) service.resolveConfirmation(player, payload.approved());
+        });
+    }
+
+    public static void handleClearHistory(ClearHistoryPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) return;
+            AssistantService service = ServerLifecycle.get(player.getServer());
+            if (service == null) return;
+            service.clearHistory(player).thenRun(() ->
+                    player.getServer().execute(() -> context.reply(
+                            AssistantReplyPayload.progress("Historico da conversa apagado."))));
+        });
+    }
+
+    public static void handleHistoryRequest(HistoryRequestPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) return;
+            AssistantService service = ServerLifecycle.get(player.getServer());
+            if (service == null) return;
+            service.history(player).thenAccept(entries ->
+                    player.getServer().execute(() -> context.reply(
+                            HistoryPayload.of(entries))));
         });
     }
 

@@ -93,10 +93,10 @@ class ToolArgumentsTest {
         java.util.concurrent.atomic.AtomicBoolean approved = new java.util.concurrent.atomic.AtomicBoolean();
         manager.setConfirmationHandler(action -> approved.set(true));
 
-        boolean ranImmediately = manager.requestApproval("break_block", PermissionLevel.WORLD_MODIFY,
-                "quebrar bloco", () -> {});
+        PermissionManager.Approval ranImmediately = manager.requestApproval("break_block",
+                PermissionLevel.WORLD_MODIFY, "quebrar bloco", () -> {});
 
-        assertTrue(!ranImmediately);
+        assertEquals(PermissionManager.Approval.PENDING, ranImmediately);
         assertTrue(approved.get());
     }
 
