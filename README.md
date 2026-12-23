@@ -1,6 +1,6 @@
 # MineCopilot AI
 
-Assistente de inteligencia artificial para Minecraft **1.21.1 (NeoForge)**, feito para funcionar com **qualquer modpack** — Pixelmon, Create, All the Mods ou o que voce instalar.
+Assistente de inteligencia artificial para Minecraft **1.21.1 (NeoForge)**, com suporte a consultas sobre o modpack instalado. A compatibilidade depende dos mods e das permissões do servidor.
 
 O MineCopilot conversa por texto (e voz), conhece os mods instalados, consulta o estado real do jogo e pode executar ferramentas seguras dentro do mundo quando voce autoriza.
 
@@ -11,8 +11,8 @@ O MineCopilot conversa por texto (e voz), conhece os mods instalados, consulta o
 - **Voz**: fale (tecla `V`) e o texto aparece no chat; opcionalmente o assistente responde em audio. Sem microfone ou servico, o chat por texto continua funcionando e uma mensagem explica o motivo.
 - **Conhecimento do modpack**: indexa itens, blocos, entidades, receitas, tags, traducoes, configuracoes e documentacao dos mods instalados. Mods desconhecidos sao cobertos por adaptadores genericos.
 - **Consultas reais do jogo**: o assistente usa ferramentas para ler vida, fome, experiencia, posicao, bioma, inventario, bloco observado, entidades proximas e receitas reais.
-- **Copiloto executor**: a IA pode pedir ferramentas (`player_status`, `search_items`, `lookup_recipes`, `list_mods`, `nearby_entities`, `waypoints`, `navigate_to`, `scan_surroundings`, `agent_task`), ler os resultados e continuar raciocinando.
-- **Agente autonomo**: executa caminhar, coletar, combater e minerar (quando autorizado) por tarefas encadeadas, com timeout, uma por vez e sem travar o jogo.
+- **Copiloto executor**: a IA pode pedir ferramentas (`player_status`, `search_items`, `lookup_recipes`, `list_mods`, `nearby_entities`, `waypoints`, `navigate_to`, `scan_surroundings`, `companion_status`, `agent_task`), ler os resultados e continuar raciocinando.
+- **MINO AI** caminha, coleta e minera com o próprio corpo, mochila e ferramenta. Cada dono tem uma tarefa por vez e recebe o resultado verificado pelo servidor.
 - **Permissoes e seguranca**: cada ferramenta tem nivel de permissao; acoes que alteram o mundo pedem confirmacao real na tela (Sim/Nao); tecla `P` interrompe pergunta, agente e confirmacoes de uma vez.
 - **Memoria persistida**: conversas por jogador (recarregadas ao abrir o chat), preferencias, fatos e objetivos em SQLite (com fallback JSON automatico).
 - **Controle de custo**: contagem de tokens, historico de consumo em disco, limite de requisicoes por minuto, orcamento diario, cache de respostas e linha de consumo no chat.
@@ -88,6 +88,17 @@ Ao entrar em um mundo, o MineCopilot:
 
 A indexacao roda em segundo plano e nao trava o jogo. Mods adicionados ou removidos sao reindexados na proxima entrada no mundo.
 
+## MINO AI · Fase 8 · 0.2.0-alpha.1
+
+1. Use `/mineio chamar` em um local com espaço livre. `/mineio seguir`, `/mineio esperar` e `/mineio dispensar` controlam o companheiro ocioso.
+2. Clique nele com o botão direito. As três primeiras linhas são os 27 espaços da mochila. A última linha contém mão principal, mão secundária, pés, pernas, peito e cabeça. Os três espaços finais ficam bloqueados. A armadura fica armazenada, sem bônus de combate.
+3. Com ferramentas da IA habilitadas, peça “recolha até seis maçãs aqui perto”. O resultado indica quantas entraram na mochila. Se houver apenas duas, o registro mostra 2/6 e explica a interrupção.
+4. Para minerar, coloque uma picareta na mochila, deixe pelo menos um espaço livre e habilite `allowMining = true` em `[autonomy]` no arquivo `config/minecopilot-general.toml`. A opção vem desligada. Informe bloco e coordenadas. Confira o alvo e o limite de blocos conectados no pedido de confirmação.
+5. Veja o último resultado com `/mineio estado`. Use `P` ou `/mineio parar` para interromper, inclusive durante uma confirmação. As ações já executadas permanecem no mundo.
+6. Após reconectar, chame o MINO de novo. Se uma tarefa estiver pausada, peça que ele consulte `companion_status` e retome pelo ID. A retomada exige confirmação e revalidação. Para abandonar a tarefa, use a parada de emergência.
+
+A posição e o inventário do jogador continuam separados. O modo de seguir fica suspenso após uma tarefa. Para acompanhar o jogador novamente, use `/mineio seguir`. O relatório está em [Adventure-Fase8/Fase8.md](Adventure-Fase8/Fase8.md).
+
 ## Executor e permissoes
 
 Niveis de permissao: `READ` < `SUGGEST` < `ACT` < `WORLD_MODIFY` < `DANGEROUS`.
@@ -109,10 +120,10 @@ Niveis de permissao: `READ` < `SUGGEST` < `ACT` < `WORLD_MODIFY` < `DANGEROUS`.
 
 ## Limitacoes conhecidas
 
-- O agente autonomo executa caminhada, coleta, combate e mineracao supervisionada; construcao autonoma de estruturas e combate avancado (escudo, pocao) ainda nao existem. Detalhes em `docs/LIMITES.md`.
+- Combate automático, crafting e construção estão indisponíveis. O executor de combate anterior dependia do corpo do jogador.
 - Traducao automatica de voz depende de servico externo configurado.
 - Nenhuma inteligencia artificial e executada offline: sem servico, o chat responde apenas com erro explicativo.
-- Testes de jogo real precisam de uma sessao grafica; os testes automatizados cobrem logica e formatos.
+- A Fase 8 inclui testes em servidor NeoForge isolado. A interface, os provedores externos e os modpacks precisam de validação manual.
 
 ## Desenvolvimento
 
@@ -120,11 +131,18 @@ Niveis de permissao: `READ` < `SUGGEST` < `ACT` < `WORLD_MODIFY` < `DANGEROUS`.
 ./gradlew compileJava test     # compilar e testar
 ./gradlew runClient            # abrir o Minecraft com o mod
 ./gradlew runServer            # servidor dedicado
-./gradlew runGameTestServer    # game tests
+./gradlew runGameTestServer    # game tests do ambiente de desenvolvimento
 ./gradlew build                # gerar o jar em build/libs
 ```
 
 Requisitos: JDK 21, internet na primeira execucao (Gradle e NeoForge sao baixados automaticamente).
+
+No PowerShell, execute as duas etapas em ordem para testar o mundo descartável da Fase 8. O script usa o cache Gradle local.
+
+```powershell
+.\Adventure-Fase8\server-test.ps1
+.\Adventure-Fase8\server-test.ps1 -Restart
+```
 
 Documentacao tecnica em `docs/DEVELOPERS.md`.
 

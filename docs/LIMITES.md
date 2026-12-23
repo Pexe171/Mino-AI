@@ -18,6 +18,8 @@ Este documento e honesto por definicao: lista o que ainda nao esta pronto e por 
 - Mascaramento de chaves e redacao de segredos.
 - Indice vetorial por cosseno.
 
+- Fase 8 em servidor NeoForge descartável. Há cobertura de mineração, coleta parcial, bloqueios de proteção, navegação, cancelamento, reinício e sequência de ferramentas com provedor simulado. Consulte [o relatório](../Adventure-Fase8/Fase8.md).
+
 ## Implementado, precisa de validacao manual no jogo
 - Abertura da tela com `K` e envio de mensagens pela rede.
 - Indexacao do modpack na entrada do mundo.
@@ -28,9 +30,7 @@ Este documento e honesto por definicao: lista o que ainda nao esta pronto e por 
 - Captura de microfone e transcricao via servico configurado.
 
 ## Ainda nao implementado (fundacao preparada)
-- **Jogador autonomo completo**: percepcao, navegacao, caminhada, coleta, combate e
-  mineracao supervisionada existem; construcao autonoma de estruturas ainda nao.
-  Motivo: exige validacao cuidadosa de seguranca no mundo e testes de jogo reais.
+- O MINO ainda não luta, constrói ou fabrica itens. O combate que usava o jogador foi desativado. A mineração só acompanha alvos autorizados e conectados.
 - **TTS**: a sintese e a reproducao de audio ainda nao estao completas.
 - **Traducao remota de voz**: a deteccao de idioma e local; a traducao depende de servico externo.
 - **Tela customizada de configuracao de provedores no jogo** (as configs TOML funcionam
