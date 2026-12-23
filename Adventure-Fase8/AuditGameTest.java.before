@@ -1,0 +1,160 @@
+package com.minecopilot;
+
+import com.minecopilot.ai.AssistantEngine;
+import com.minecopilot.autonomy.*;
+import com.minecopilot.config.GeneralConfig;
+import com.minecopilot.provider.*;
+import com.minecopilot.tools.*;
+import com.minecopilot.security.PermissionLevel;
+import com.minecopilot.navigation.Pathfinder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.GameType;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.gametest.*;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+
+@GameTestHolder("minecopilot")
+@PrefixGameTestTemplate(false)
+public class AuditGameTest {
+    @GameTest(template="audit",timeoutTicks=130)
+    public static void companion(GameTestHelper helper) {
+        var level=helper.getLevel();
+        var player=helper.makeMockServerPlayerInLevel();
+        var pos=helper.absolutePos(new BlockPos(3,1,3));
+        player.setPos(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);
+        var dispatcher=level.getServer().getCommands().getDispatcher();
+        java.util.function.Consumer<String> cmd=action -> {
+            try {
+                int result=dispatcher.execute("mineio "+action,player.createCommandSourceStack());
+                report("command "+action,result);
+                helper.assertTrue(result==1,"command failed "+action);
+            } catch(com.mojang.brigadier.exceptions.CommandSyntaxException e) { throw new RuntimeException(e); }
+        };
+        cmd.accept("chamar");
+        cmd.accept("chamar");
+        var nearby=level.getEntitiesOfClass(com.minecopilot.companion.MineIOCompanion.class, player.getBoundingBox().inflate(5));
+        helper.assertTrue(nearby.size()==1,"duplicate or missing");
+        var buddy=nearby.getFirst();
+        cmd.accept("esperar");
+        player.setPos(pos.getX()+6.5,pos.getY(),pos.getZ()+0.5);
+        var playerPos=player.position();
+        var initial=buddy.position();
+        helper.runAfterDelay(15,()->{
+            report("wait distance",buddy.position().distanceTo(initial));
+            helper.assertTrue(buddy.isAlive() && buddy.position().distanceTo(initial)<0.1,"wait");
+            cmd.accept("seguir");
+        });
+        helper.runAfterDelay(85,()->{
+            report("follow distance",buddy.distanceTo(player));
+            helper.assertTrue(buddy.isAlive() && buddy.distanceTo(player)<3.1,"follow");
+            helper.assertTrue(player.position().distanceTo(playerPos)<0.1,"moved owner");
+            cmd.accept("dispensar");
+            helper.assertTrue(buddy.isRemoved(),"dismiss");
+            var service = ServerLifecycle.get(level.getServer());
+            service.autonomy().stop("isolate");
+            service.tickAutonomy();
+            var agent=service.startAgent(player,"walk");
+            var destination=pos.east(1);
+            service.autonomy().submit(new WalkTask(agent,player,destination));
+            for(int i=0;i<45 && service.autonomy().isBusy();i++) service.tickAutonomy();
+            report("mock player walk",service.autonomy().lastMessage()+" distance="+player.blockPosition().distManhattan(destination));
+            var ownSession=service.startAgent(player,"owner");
+            service.autonomy().submit(new WalkTask(ownSession,player,pos.east(7)));
+            var other=FakePlayerFactory.getMinecraft(level);
+            report("second player receives first session",service.startAgent(other,"another")==ownSession);
+            service.emergencyStop(other);
+            report("second player cancels first",ownSession.isCancelled());
+            var failed=service.startAgent(player,"unreachable");
+            service.autonomy().submit(new WalkTask(failed,player,pos.east(200)));
+            service.tickAutonomy();
+            report("failed walk state",failed.state()+" "+service.autonomy().lastMessage());
+            helper.succeed();
+        });
+    }
+    static void report(String scenario, Object result) {
+        MineCopilot.LOGGER.info("AUDIT {} = {}", scenario, result);
+    }
+
+    @GameTest(template="audit")
+    public static void probe(GameTestHelper helper) throws ToolValidationException {
+        var level = helper.getLevel();
+        var service = ServerLifecycle.get(level.getServer());
+        var player = FakePlayerFactory.getMinecraft(level);
+        var origin = helper.absolutePos(new BlockPos(3,1,3));
+        player.setPos(origin.getX()+0.5,origin.getY(),origin.getZ()+0.5);
+        player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        var ctx = new ToolContext(player, null, null);
+        var tools = service.tools();
+        var executor = new ToolExecutor(tools, Runnable::run, 2);
+        report("tools", tools.all().stream().map(CopilotTool::name).toList());
+        report("recipe", executor.execute("lookup_recipes", "{\"item\":\"minecraft:crafting_table\"}",ctx).join().message());
+        for (String action : List.of("craftar","colocar_bloco","construir")) {
+            report(action,executor.execute("agent_task","{\"acao\":\""+action+"\"}",ctx).join().message());
+        }
+        report("missing coordinates",ToolArguments.validate(tools.get("agent_task").orElseThrow().parametersSchema(), "{\"acao\":\"caminhar\"}"));
+        report("fractional coordinates",ToolArguments.validate(tools.get("agent_task").orElseThrow().parametersSchema(), "{\"acao\":\"caminhar\",\"x\":3.9,\"z\":1}"));
+        var requests = new ArrayList<ChatRequest>();
+        AiProvider provider = new AiProvider() {
+            public String id(){ return "test"; }
+            public String displayName(){ return "test"; }
+            public CompletableFuture<ProviderHealth> checkHealth(){throw new UnsupportedOperationException();}
+            public CompletableFuture<ChatResponse> chat(ChatRequest request) {
+                requests.add(request);
+                var calls = requests.size() == 1 ? List.of(new ToolCallSpec("1","player_status","{}")) : List.<ToolCallSpec>of();
+                return CompletableFuture.completedFuture(new ChatResponse("ok", calls, TokenUsage.EMPTY,"","test"));
+            }
+        };
+        var engine = new AssistantEngine(provider, new ProviderSettings("test","","","test",0,128,5,true),null,null,null,null,executor,Runnable::run);
+        engine.ask(List.of(ChatMessage.system("instructions"), ChatMessage.user("check health")),tools.definitions(PermissionLevel.WORLD_MODIFY),ctx,null).join();
+        for (var request : requests) report("AI roles", request.messages().stream().map(ChatMessage::role).toList());
+        var walkTarget = origin.east(6);
+        var walk = executor.execute("agent_task","{\"acao\":\"caminhar\",\"x\":"+walkTarget.getX()+",\"z\":"+walkTarget.getZ()+"}",ctx).join();
+        report("immediate return",walk.message()+" busy="+service.autonomy().isBusy()+" distance="+player.blockPosition().distManhattan(walkTarget));
+        for(int i=0;i<60 && service.autonomy().isBusy();i++) service.tickAutonomy();
+        report("fake walk end",service.autonomy().lastMessage()+" distance="+player.blockPosition().distManhattan(walkTarget));
+        service.emergencyStop(player);
+        player.setPos(origin.getX()+0.5,origin.getY(),origin.getZ()+0.5);
+        var drop=new ItemEntity(level,player.getX(),player.getY(),player.getZ(), new ItemStack(Items.APPLE,2));
+        drop.setNeverPickUp();
+        level.addFreshEntity(drop);
+        var gather=new GatherTask(null,player,4,6);
+        for(int i=0;i<5;i++) gather.tick();
+        report("pickup blocked", "claimed="+gather.collected()+" inventory="+player.getInventory().countItem(Items.APPLE)+" remaining="+drop.getItem().getCount());
+        drop.discard();
+        var target = origin.east(2);
+        level.setBlockAndUpdate(target,Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(target.east(),Blocks.STONE.defaultBlockState());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.IRON_PICKAXE));
+        var mine = new MineTask(null,player,target,2);
+        report("mining enabled",GeneralConfig.allowMining());
+        mine.start();
+        AgentTask.Status status=AgentTask.Status.RUNNING;
+        for(int i=0;i<80 && status==AgentTask.Status.RUNNING;i++) status=mine.tick();
+        report("mine two",status+" count="+mine.mined()+" firstAir="+level.getBlockState(target).isAir()+" secondAir="+level.getBlockState(target.east()).isAir());
+        var support=origin.below();
+        var digDown=new MineTask(null,player,support,1);
+        digDown.start();
+        digDown.tick();
+        report("floor removed",level.getBlockState(support).isAir());
+        level.setBlockAndUpdate(support,Blocks.STONE.defaultBlockState());
+        var hazard=origin.south(2);
+        level.setBlockAndUpdate(hazard,Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(hazard.above(),Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(hazard.below(),Blocks.LAVA.defaultBlockState());
+        report("lava floor",level.getBlockState(hazard.below()).toString());
+        report("feet above lava considered safe",PlayerMover.isSafeStand(player,hazard));
+        report("lava detected",Perception.scan(player,4,"").hazards().contains(hazard.below()));
+        player.setHealth(4);
+        var fight = new CombatTask(null,player,6,2);
+        var before = player.position();
+        report("low health",fight.tick()+" moved="+(player.position().distanceTo(before))+" msg="+fight.resultMessage());
+        helper.succeed();
+    }
+}

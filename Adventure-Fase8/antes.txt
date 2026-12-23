@@ -1,0 +1,30 @@
+tools = [player_status, search_items, lookup_recipes, list_mods, nearby_entities, waypoints, navigate_to, scan_surroundings, agent_task]
+recipe = 1 receita(s) encontrada(s)
+craftar = Argumentos invalidos: Parametro acao deve ser um de [caminhar, minerar, coletar, combater]
+colocar_bloco = Argumentos invalidos: Parametro acao deve ser um de [caminhar, minerar, coletar, combater]
+construir = Argumentos invalidos: Parametro acao deve ser um de [caminhar, minerar, coletar, combater]
+missing coordinates = {acao=caminhar}
+fractional coordinates = {x=3, z=1, acao=caminhar}
+AI roles = [SYSTEM, USER]
+AI roles = [ASSISTANT, TOOL]
+immediate return = Tarefa 'caminhar' iniciada. Acompanhe pelo chat; use Parar agente para interromper. busy=true distance=6
+fake walk end =  distance=6
+pickup blocked = claimed=6 inventory=0 remaining=2
+mining enabled = true
+mine two = RUNNING count=1 firstAir=true secondAir=false
+floor removed = true
+lava floor = Block{minecraft:lava}[level=0]
+feet above lava considered safe = true
+lava detected = true
+low health = FAILED moved=0.0 msg=Vida baixa: recuando para proteger o jogador
+command chamar = 1
+command chamar = 1
+command esperar = 1
+wait distance = 0.0
+command seguir = 1
+follow distance = 1.4797626
+command dispensar = 1
+mock player walk = Destino alcancado distance=2
+second player receives first session = true
+second player cancels first = true
+failed walk state = FINISHED Destino fora do raio autonomo permitido
