@@ -1,10 +1,12 @@
 package com.minecopilot.client;
 
 import com.minecopilot.MineCopilot;
+import com.minecopilot.companion.MineIOCompanion;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
@@ -20,6 +22,10 @@ public final class ClientBootstrap {
 
     public static void init(IEventBus modEventBus, ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        modEventBus.addListener((EntityRenderersEvent.RegisterLayerDefinitions event) ->
+                event.registerLayerDefinition(MinoAIModel.LAYER_LOCATION, MinoAIModel::createBodyLayer));
+        modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(MineIOCompanion.TYPE.get(), MineIORenderer::new));
         MineCopilot.LOGGER.debug("Cliente MineCopilot inicializado");
     }
 }

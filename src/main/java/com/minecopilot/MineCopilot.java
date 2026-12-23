@@ -1,5 +1,6 @@
 package com.minecopilot;
 
+import com.minecopilot.companion.MineIOCompanion;
 import com.minecopilot.config.AiConfig;
 import com.minecopilot.config.GeneralConfig;
 import com.minecopilot.config.VoiceConfig;
@@ -32,6 +33,7 @@ public final class MineCopilot {
         modContainer.registerConfig(ModConfig.Type.CLIENT, VoiceConfig.SPEC, "minecopilot-voice.toml");
 
         modEventBus.addListener(CopilotNetwork::register);
+        MineIOCompanion.register(modEventBus);
         NeoForge.EVENT_BUS.register(new ServerLifecycle());
 
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {

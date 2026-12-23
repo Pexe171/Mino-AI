@@ -1,4 +1,12 @@
 {
+  "entity.minecopilot.mino_ai": "MineIO",
+  "minecopilot.companion.chamar": "MineIO chegou! Use /mineio esperar para deixá-lo aqui.",
+  "minecopilot.companion.esperar": "MineIO vai esperar aqui.",
+  "minecopilot.companion.seguir": "MineIO está seguindo você.",
+  "minecopilot.companion.dispensar": "MineIO foi dispensado.",
+  "minecopilot.companion.absent": "Use /mineio chamar para trazer o MineIO.",
+  "minecopilot.companion.no_space": "Procure um lugar com chão firme e espaço livre ao seu lado.",
+  "minecopilot.companion.failed": "Não foi possível chamar o MineIO aqui.",
   "key.minecopilot.open_chat": "Abrir MineCopilot",
   "key.minecopilot.push_to_talk": "Falar",
   "key.minecopilot.emergency_stop": "Parar agente",
