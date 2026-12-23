@@ -79,7 +79,8 @@ jobs:
             --arg minecraft "$minecraft_version" \
             --arg releaseType "$CURSEFORGE_RELEASE_TYPE" \
             '{displayName: $displayName, changelog: $changelog, changelogType: "markdown",
-              gameVersionNames: [$minecraft, "NeoForge", "Java 21"], releaseType: $releaseType}')
+              gameVersionNames: [$minecraft, "NeoForge", "Java 21", "Client", "Server"],
+              releaseType: $releaseType}')
 
           response=$(curl --fail-with-body --silent --show-error --connect-timeout 20 --max-time 300 \
             --header "X-Api-Token: $CURSEFORGE_TOKEN" \
