@@ -176,7 +176,8 @@ public final class ProviderConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        // Mesmo criterio do chat: mundo visivel, sem desfoque.
+        graphics.fillGradient(0, 0, this.width, this.height, 0x40101010, 0x80101010);
         graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, 0xC0101010);
         graphics.drawString(this.font, this.title, panelLeft + PADDING, panelTop + PADDING, 0xFFFFFF);
         graphics.drawString(this.font, Component.translatable("minecopilot.config.hint_key"),

@@ -135,7 +135,9 @@ public final class ChatScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        // Sem o fundo padrao do Minecraft (desfoque + textura de menu): o chat
+        // precisa do mundo visivel atras, apenas levemente escurecido.
+        graphics.fillGradient(0, 0, this.width, this.height, 0x40101010, 0x80101010);
         int panelWidth = Math.min(this.width - 40, 520);
         int left = (this.width - panelWidth) / 2;
         int top = PADDING;

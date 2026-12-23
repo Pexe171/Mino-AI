@@ -5,6 +5,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 ## [0.1.0] - 2026-12-22
 
 ### Corrigido
+- Fundo das telas do chat e de configuracao: removido o desfoque/textura de menu do Minecraft
+  que ofuscava o mundo; agora o jogo aparece atras com um leve escurecimento.
 - Declaracao de dependencia do NeoForge: o mod exigia 21.1.268 e recusava modpacks na mesma
   linha 21.1.x (por exemplo 21.1.248). Agora aceita qualquer 21.1.x.
 
