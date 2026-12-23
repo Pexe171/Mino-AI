@@ -48,6 +48,7 @@ public final class WaypointTool implements CopilotTool {
 
     @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
+        var waypoints = this.waypoints.forOwner(context.playerId());
         String action = String.valueOf(arguments.getOrDefault("acao", "listar"));
         switch (action) {
             case "adicionar" -> {

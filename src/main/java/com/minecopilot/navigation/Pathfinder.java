@@ -89,6 +89,7 @@ public final class Pathfinder {
      * subindo/descendo no maximo um degrau) e qual o custo/perigo.
      */
     private StepResult evaluateStep(BlockGetter level, BlockPos from, BlockPos to) {
+        if (level instanceof net.minecraft.world.level.Level world && !world.hasChunkAt(to)) return null;
         // Encontra o nivel de chao do destino
         for (int dy = 1; dy >= -MAX_FALL; dy--) {
             BlockPos feet = to.offset(0, dy, 0);
@@ -100,7 +101,8 @@ public final class Pathfinder {
             BlockState groundState = level.getBlockState(ground);
 
             boolean feetFree = canOccupy(level, feet, feetState) && canOccupy(level, head, headState);
-            boolean groundSolid = !groundState.isAir() && groundState.getFluidState().isEmpty();
+            boolean groundSolid = groundState.isFaceSturdy(level, ground, net.minecraft.core.Direction.UP)
+                    && groundState.getFluidState().isEmpty();
             if (!feetFree || !groundSolid) continue;
 
             // Nao atravessa lava nem fogo

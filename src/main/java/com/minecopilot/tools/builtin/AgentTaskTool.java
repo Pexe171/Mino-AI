@@ -1,29 +1,14 @@
 package com.minecopilot.tools.builtin;
 
 import com.minecopilot.ServerLifecycle;
-import com.minecopilot.assistant.AssistantService;
-import com.minecopilot.autonomy.AgentTask;
-import com.minecopilot.autonomy.CombatTask;
-import com.minecopilot.autonomy.GatherTask;
-import com.minecopilot.autonomy.MineTask;
-import com.minecopilot.autonomy.WalkTask;
+import com.minecopilot.companion.CompanionSkill;
 import com.minecopilot.config.GeneralConfig;
 import com.minecopilot.security.PermissionLevel;
-import com.minecopilot.tools.AgentSession;
-import com.minecopilot.tools.CopilotTool;
-import com.minecopilot.tools.ToolContext;
-import com.minecopilot.tools.ToolResult;
-import net.minecraft.core.BlockPos;
+import com.minecopilot.tools.*;
 
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
-/**
- * Inicia uma habilidade do agente autonomo: caminhar, minerar, coletar ou combater.
- *
- * <p>A tarefa roda no servidor um passo por tick via
- * {@link com.minecopilot.autonomy.AutonomyController}. Mineracao exige permissao
- * de alteracao de mundo (confirmacao do jogador) e configuracao habilitada.</p>
- */
 public final class AgentTaskTool implements CopilotTool {
     @Override
     public String name() {
@@ -32,21 +17,21 @@ public final class AgentTaskTool implements CopilotTool {
 
     @Override
     public String description() {
-        return "Inicia uma tarefa autonoma do agente e acompanha ate terminar ou ser interrompida: "
-                + "acao=caminhar (x z), minerar (x y z, max_blocos), coletar (raio, max_itens) ou "
-                + "combater (raio, max_abates). O jogador pode interromper a qualquer momento.";
+        return "Executa com o robô MINO. caminhar exige x,z; minerar exige bloco (id), x,y,z e usa "
+                + "max_blocos em veia conectada; coletar aceita item (id), raio e max_itens. "
+                + "Quantidades padrão 1. retomar exige id da tarefa pausada. Consulte companion_status.";
     }
 
     @Override
     public String parametersSchema() {
         return """
                 {"type":"object","properties":{
-                  "acao":{"type":"string","enum":["caminhar","minerar","coletar","combater"]},
+                  "acao":{"type":"string","enum":["caminhar","minerar","coletar","retomar"]},
                   "x":{"type":"integer"},"y":{"type":"integer"},"z":{"type":"integer"},
                   "max_blocos":{"type":"integer","minimum":1,"maximum":64},
                   "raio":{"type":"integer","minimum":2,"maximum":32},
                   "max_itens":{"type":"integer","minimum":1,"maximum":256},
-                  "max_abates":{"type":"integer","minimum":1,"maximum":20}
+                  "item":{"type":"string"},"bloco":{"type":"string"},"id":{"type":"string"}
                 },"required":["acao"]}
                 """;
     }
@@ -56,69 +41,51 @@ public final class AgentTaskTool implements CopilotTool {
         return PermissionLevel.ACT;
     }
 
-    /** Minerar quebra blocos: exige alteracao de mundo (com confirmacao). */
     @Override
-    public PermissionLevel permission(Map<String, Object> arguments) {
-        return "minerar".equals(String.valueOf(arguments.get("acao")))
-                ? PermissionLevel.WORLD_MODIFY
-                : PermissionLevel.ACT;
-    }
-
-    @Override
-    public String describeAction(Map<String, Object> arguments) {
-        return "Agente autonomo: " + arguments;
-    }
-
-    @Override
-    public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
-        String action = String.valueOf(arguments.getOrDefault("acao", ""));
-        AssistantService service = ServerLifecycle.get(context.player().getServer());
-        if (service == null) return ToolResult.error("Servico do assistente indisponivel");
-        if (!GeneralConfig.autonomyEnabled()) {
-            return ToolResult.denied("Agente autonomo desativado nas configuracoes (autonomy.enabled)");
+    public void validate(Map<String, Object> args) throws ToolValidationException {
+        String action = (String) args.get("acao");
+        if (("minerar".equals(action) || "caminhar".equals(action))
+                && (!args.containsKey("x") || !args.containsKey("z"))) {
+            throw new ToolValidationException("Faltam x e z");
         }
-
-        AgentSession session = context.agentSession() != null
-                ? context.agentSession()
-                : service.startAgent(context.player(), action);
-        if (session.isCancelled()) return ToolResult.cancelled();
-
-        AgentTask task;
-        switch (action) {
-            case "caminhar" -> {
-                BlockPos target = new BlockPos(intArg(arguments, "x", 0),
-                        intArg(arguments, "y", context.player().blockPosition().getY()),
-                        intArg(arguments, "z", 0));
-                task = new WalkTask(session, context.player(), target);
-            }
-            case "minerar" -> {
-                if (!GeneralConfig.allowMining()) {
-                    return ToolResult.denied(
-                            "Mineracao autonoma desativada nas configuracoes (autonomy.allowMining)");
-                }
-                BlockPos target = new BlockPos(intArg(arguments, "x", context.player().blockPosition().getX()),
-                        intArg(arguments, "y", context.player().blockPosition().getY()),
-                        intArg(arguments, "z", context.player().blockPosition().getZ()));
-                task = new MineTask(session, context.player(), target,
-                        intArg(arguments, "max_blocos", 8));
-            }
-            case "coletar" -> task = new GatherTask(session, context.player(),
-                    intArg(arguments, "raio", 12), intArg(arguments, "max_itens", 32));
-            case "combater" -> task = new CombatTask(session, context.player(),
-                    intArg(arguments, "raio", 12), intArg(arguments, "max_abates", 3));
-            default -> {
-                return ToolResult.error("Acao desconhecida: " + action
-                        + " (use caminhar, minerar, coletar ou combater)");
+        if ("minerar".equals(action) && (!args.containsKey("y") || !(args.get("bloco") instanceof String block)
+                || block.isBlank())) throw new ToolValidationException("Faltam y e bloco");
+        if ("retomar".equals(action)) {
+            try { java.util.UUID.fromString((String) args.getOrDefault("id", "")); }
+            catch (IllegalArgumentException bad) { throw new ToolValidationException("ID de tarefa inválido"); }
+        }
+        for (String key : new String[]{"bloco", "item"}) {
+            if (args.get(key) instanceof String id && (id.length() > 256 || !id.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))) {
+                throw new ToolValidationException("Use um identificador como minecraft:stone");
             }
         }
-
-        service.autonomy().submit(task);
-        return ToolResult.ok("Tarefa '" + action + "' iniciada. Acompanhe pelo chat; use Parar agente para interromper.",
-                "{\"acao\":\"" + action + "\",\"tarefa\":\"" + task.name() + "\"}");
     }
 
-    private static int intArg(Map<String, Object> args, String key, int fallback) {
-        Object value = args.get(key);
-        return value instanceof Integer i ? i : value instanceof Double d ? d.intValue() : fallback;
+    @Override
+    public PermissionLevel permission(Map<String,Object> args) {
+        String action = (String) args.get("acao");
+        return "retomar".equals(action) ? PermissionLevel.WORLD_MODIFY : CompanionSkill.find(action).permission;
+    }
+
+    @Override
+    public String describeAction(Map<String,Object> args) {
+        if ("retomar".equals(args.get("acao"))) return "Retomar tarefa pausada " + args.get("id");
+        return "MINO vai minerar até " + args.getOrDefault("max_blocos",1) + " " + args.get("bloco")
+                + " em " + args.get("x") + ", " + args.get("y") + ", " + args.get("z")
+                + ", incluindo blocos conectados até " + GeneralConfig.mineRadius() + " blocos do alvo.";
+    }
+
+    @Override
+    public ToolResult execute(ToolContext context, Map<String, Object> args) {
+        return ToolResult.error("Use o executor assíncrono para ações físicas");
+    }
+
+    @Override
+    public CompletableFuture<ToolResult> executeAsync(ToolContext context, Map<String,Object> args) {
+        var service = ServerLifecycle.get(context.player().getServer());
+        if (service == null || !GeneralConfig.autonomyEnabled()) {
+            return CompletableFuture.completedFuture(ToolResult.denied("Autonomia indisponível"));
+        }
+        return service.tasks().start(context, args);
     }
 }

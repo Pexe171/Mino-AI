@@ -80,6 +80,20 @@ public final class ServerLifecycle {
     private static final Map<MinecraftServer, KnowledgeIndexer> SERVICE_INDEXERS = new ConcurrentHashMap<>();
 
     @SubscribeEvent
+    public void onStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        var service = get(event.getServer());
+        if (service != null) service.shutdown();
+    }
+
+    @SubscribeEvent
+    public void onDimension(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+            var service = get(player.getServer());
+            if (service != null) service.onPlayerLeft(player);
+        }
+    }
+
+    @SubscribeEvent
     public void onServerStopped(ServerStoppedEvent event) {
         MinecraftServer server = event.getServer();
         AssistantService service = SERVICES.remove(server);

@@ -18,6 +18,8 @@ public final class CompanionTask {
     public String resource = "";
     public List<String> steps;
     public List<Long> targets = new ArrayList<>();
+    public record Drop(UUID id, String item, int count) {}
+    public List<Drop> pendingDrops = new ArrayList<>();
     public int requested;
     public int progress;
     public int radius;
@@ -40,24 +42,48 @@ public final class CompanionTask {
         reason = message;
     }
 
+    public boolean evidenceComplete() {
+        if (uncertain || requested <= 0 || progress != requested || !pendingDrops.isEmpty() || skill == null) return false;
+        return switch (skill) {
+            case "caminhar" -> targets.size() == 1 && progress == 1 && arrived;
+            case "minerar" -> targets.size() == requested && collectedBlocks == progress && !received.isEmpty();
+            case "coletar" -> received.values().stream().mapToInt(Integer::intValue).sum() == requested
+                    && (resource.isBlank() || received.getOrDefault(resource,0) == requested);
+            default -> false;
+        };
+    }
+
+    boolean arrived;
+    int collectedBlocks;
+
     public ToolResult result() {
+        State reported = state == State.COMPLETED && !evidenceComplete() ? State.FAILED : state;
+        String detail = reported == state ? reason : "Sem evidência de conclusão";
         var info = Json.object();
         info.addProperty("id", id.toString());
-        info.addProperty("estado", state.name());
+        info.addProperty("estado", reported.name());
+        info.addProperty("recurso", resource);
+        if (skill != null) {
+            var action = CompanionSkill.find(skill);
+            info.addProperty("requisitos", action.requirements);
+            info.addProperty("descricao", action.description());
+            info.addProperty("permissao", action.permission.name());
+            info.add("ferramentas", Json.COMPACT.toJsonTree(action.tools()));
+        }
         info.addProperty("acao", skill);
         info.addProperty("etapa", step);
         info.add("plano", Json.COMPACT.toJsonTree(steps));
         info.addProperty("solicitado", requested);
         info.addProperty("progresso", progress);
-        info.addProperty("motivo", reason);
+        info.addProperty("motivo", detail);
         info.add("recebido", Json.COMPACT.toJsonTree(received));
-        var status = switch (state) {
+        var status = switch (reported) {
             case COMPLETED -> ToolResult.Status.OK;
             case CANCELLED -> ToolResult.Status.CANCELLED;
             default -> ToolResult.Status.ERROR;
         };
-        String summary = skill + " " + state + " (" + progress + "/" + requested + ") "
-                + reason + " | Recebido: " + received;
+        String summary = skill + " " + reported + " (" + progress + "/" + requested + ") "
+                + detail + " | Recebido: " + received;
         return new ToolResult(status, summary, Json.toJson(info));
     }
 }

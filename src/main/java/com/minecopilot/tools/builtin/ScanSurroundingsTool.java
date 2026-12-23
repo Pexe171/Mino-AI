@@ -19,8 +19,8 @@ public final class ScanSurroundingsTool implements CopilotTool {
 
     @Override
     public String description() {
-        return "Le o mundo ao redor do jogador: lava proxima, monstros hostis com distancia e vida, "
-                + "itens no chao e blocos de um tipo (opcional). Use antes de navegar, minerar ou combater.";
+        return "Le o entorno do MINO ou, se ausente, do jogador: lava proxima, monstros hostis com distancia e vida, "
+                + "itens no chao e blocos de um tipo (opcional). Use antes de navegar, minerar ou coletar.";
     }
 
     @Override
@@ -42,8 +42,11 @@ public final class ScanSurroundingsTool implements CopilotTool {
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
         int radius = intArg(arguments, "raio", 10);
         String block = arguments.get("bloco") instanceof String s ? s : "";
-        Perception.Snapshot snapshot = Perception.scan(context.player(), radius, block);
-        JsonObject data = Perception.toJson(context.player(), snapshot);
+        var bot = com.minecopilot.companion.MineIOCompanion.find(context.player());
+        var observer = bot == null ? context.player() : bot;
+        Perception.Snapshot snapshot = Perception.scan(observer, radius, block);
+        JsonObject data = Perception.toJson(observer, snapshot);
+        data.addProperty("origem", bot == null ? "jogador" : "MINO");
         if (!block.isBlank()) {
             var array = new com.google.gson.JsonArray();
             snapshot.interestingBlocks().forEach(p -> array.add(p.getX() + "," + p.getY() + "," + p.getZ()));

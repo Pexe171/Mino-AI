@@ -7,7 +7,7 @@ import com.minecopilot.util.Json;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobCategory;
@@ -41,7 +41,7 @@ public final class Perception {
      * @param radius raio horizontal em blocos (limitado a 24)
      * @param blockFilter id de bloco procurado (opcional, vazio = nenhum)
      */
-    public static Snapshot scan(ServerPlayer player, int radius, String blockFilter) {
+    public static Snapshot scan(LivingEntity player, int radius, String blockFilter) {
         int r = Math.max(2, Math.min(radius, 24));
         BlockPos center = player.blockPosition();
         List<BlockPos> hazards = new ArrayList<>();
@@ -55,6 +55,7 @@ public final class Perception {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     cursor.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
+                    if (!player.level().hasChunkAt(cursor)) continue;
                     BlockState state = player.level().getBlockState(cursor);
                     if (state.isEmpty()) continue;
                     if (state.getFluidState().is(FluidTags.LAVA)) {
@@ -86,7 +87,7 @@ public final class Perception {
     }
 
     /** Serializa o snapshot para o modelo (compacto, com distancias). */
-    public static JsonObject toJson(ServerPlayer player, Snapshot snapshot) {
+    public static JsonObject toJson(LivingEntity player, Snapshot snapshot) {
         JsonObject out = Json.object();
         out.addProperty("lava_proxima", snapshot.hazards().size());
         out.addProperty("hostis_proximos", snapshot.hostiles().size());

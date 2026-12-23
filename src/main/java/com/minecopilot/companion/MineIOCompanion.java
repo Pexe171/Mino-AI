@@ -67,7 +67,18 @@ public final class MineIOCompanion extends PathfinderMob {
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (!isOwner(player) || !record.inventory.stillValid(player)) return InteractionResult.FAIL;
         player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new ChestMenu(
-                MenuType.GENERIC_9x4, id, inventory, record.inventory, 4),
+                MenuType.GENERIC_9x4, id, inventory, record.inventory, 4) {
+                    @Override
+                    protected net.minecraft.world.inventory.Slot addSlot(net.minecraft.world.inventory.Slot slot) {
+                        if (!(slot.container instanceof CompanionInventory storage)) return super.addSlot(slot);
+                        return super.addSlot(new net.minecraft.world.inventory.Slot(
+                                storage, slot.getContainerSlot(), slot.x, slot.y) {
+                            @Override public boolean mayPlace(net.minecraft.world.item.ItemStack stack) {
+                                return storage.canPlaceItem(getContainerSlot(), stack);
+                            }
+                        });
+                    }
+                },
                 Component.literal("MINO AI | 27 + 6")));
         return InteractionResult.CONSUME;
     }
@@ -79,6 +90,7 @@ public final class MineIOCompanion extends PathfinderMob {
 
     public static void register(IEventBus bus) {
         TYPES.register(bus);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionWorker::observeDrops);
         bus.addListener(MineIOCompanion::registerAttributes);
         NeoForge.EVENT_BUS.addListener(MineIOCompanion::registerCommands);
     }
@@ -112,12 +124,29 @@ public final class MineIOCompanion extends PathfinderMob {
         if (!record.following || distanceSquared <= 4 || owner.isSpectator()) {
             getNavigation().stop();
         } else if (tickCount % 10 == 0 && (distanceSquared > 9 || !getNavigation().isDone())) {
-            getNavigation().moveTo(owner, 1.15);
+            var world = new CompanionWorldObserver((net.minecraft.server.level.ServerLevel) level(), this, blockPosition());
+            var path = world.allowed(owner.blockPosition()) ? getNavigation().createPath(owner, 1) : null;
+            if (world.routeSafe(path)) getNavigation().moveTo(path, 1.15);
+            else getNavigation().stop();
         }
     }
 
     private static void registerCommands(RegisterCommandsEvent event) {
         var command = Commands.literal("mineio").requires(source -> source.getEntity() instanceof ServerPlayer);
+        command.then(Commands.literal("parar").executes(context -> {
+            var owner = context.getSource().getPlayerOrException();
+            var service = com.minecopilot.ServerLifecycle.get(owner.server);
+            boolean stopped = service != null && service.emergencyStop(owner);
+            context.getSource().sendSuccess(() -> Component.literal(stopped ? "MINO interrompido." : "MINO inativo."), false);
+            return stopped ? 1 : 0;
+        }));
+        command.then(Commands.literal("estado").executes(context -> {
+            var owner = context.getSource().getPlayerOrException();
+            var task = CompanionData.get(owner.server).entry(owner.getUUID()).task;
+            context.getSource().sendSuccess(() -> Component.literal(task == null ? "Sem tarefa."
+                    : task.id + " | " + task.result().message()), false);
+            return 1;
+        }));
         for (String action : new String[]{"chamar", "esperar", "seguir", "dispensar"}) {
             command.then(Commands.literal(action).executes(context ->
                     control(context.getSource(), context.getSource().getPlayerOrException(), action)));
@@ -160,7 +189,7 @@ public final class MineIOCompanion extends PathfinderMob {
 
             }
             record.inventory.active = companion;
-            record.following = true;
+            record.following = record.task == null || record.task.state != CompanionTask.State.PAUSED;
             record.dimension = level.dimension().location().toString();
             record.position = spot.asLong();
             if (record.task != null && record.task.state == CompanionTask.State.PAUSED) {

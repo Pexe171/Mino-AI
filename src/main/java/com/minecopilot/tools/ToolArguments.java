@@ -82,7 +82,12 @@ public final class ToolArguments {
                 if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
                     throw new ToolValidationException("Parametro " + name + " deve ser um numero inteiro");
                 }
-                int i = value.getAsInt();
+                int i;
+                try {
+                    i = value.getAsBigDecimal().intValueExact();
+                } catch (ArithmeticException | NumberFormatException e) {
+                    throw new ToolValidationException("Inteiro inválido: " + name);
+                }
                 checkRange(name, spec, i);
                 return i;
             }

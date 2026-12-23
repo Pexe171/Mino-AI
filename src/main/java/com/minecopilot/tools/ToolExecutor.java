@@ -59,6 +59,7 @@ public final class ToolExecutor {
         Map<String, Object> args;
         try {
             args = ToolArguments.validate(tool.parametersSchema(), argumentsJson);
+            tool.validate(args);
         } catch (ToolValidationException e) {
             return CompletableFuture.completedFuture(ToolResult.error("Argumentos invalidos: " + e.getMessage()));
         }
@@ -83,16 +84,24 @@ public final class ToolExecutor {
         Runnable run = () -> runOnServer(tool, args, context, result);
 
         if (effective.requiresConfirmation()) {
+            var decision = new CompletableFuture<Boolean>();
             PermissionManager.Approval approval = permissions.requestApproval(toolName, requested,
                     tool.describeAction(args), context.player(),
-                    () -> serverExecutor.execute(run),
-                    reason -> result.complete(ToolResult.denied(reason)));
+                    () -> {
+                        if (decision.complete(true)) serverExecutor.execute(run);
+                    },
+                    reason -> {
+                        result.complete(ToolResult.denied(reason));
+                        decision.complete(false);
+                    });
             if (approval == PermissionManager.Approval.DENIED) {
                 result.complete(ToolResult.denied("Acao exige confirmacao, mas nao ha como perguntar ao jogador"));
             } else if (approval == PermissionManager.Approval.PENDING) {
                 // O jogador decide pela interface; se nunca responder, desiste.
-                result.completeOnTimeout(ToolResult.denied("Nenhuma confirmacao do jogador; acao cancelada"),
-                        CONFIRMATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                decision.completeOnTimeout(false, CONFIRMATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        .thenAccept(ok -> {
+                            if (!ok) result.complete(ToolResult.denied("Confirmação expirada"));
+                        });
             }
         } else {
             serverExecutor.execute(run);
@@ -107,8 +116,11 @@ public final class ToolExecutor {
             return;
         }
         try {
-            ToolResult toolResult = tool.execute(context, args);
-            result.complete(toolResult == null ? ToolResult.ok("Concluido") : toolResult);
+            if (result.isDone()) return;
+            tool.executeAsync(context, args).whenComplete((value, error) -> {
+                if (error != null) result.complete(ToolResult.error(safeMessage(error)));
+                else result.complete(value == null ? ToolResult.error("Sem resultado") : value);
+            });
         } catch (CancellationException e) {
             result.complete(ToolResult.cancelled());
         } catch (CompletionException e) {

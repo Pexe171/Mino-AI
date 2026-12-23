@@ -14,6 +14,13 @@ import java.util.Map;
 public interface CopilotTool {
     String name();
 
+    default void validate(Map<String, Object> arguments) throws ToolValidationException {}
+
+    default java.util.concurrent.CompletableFuture<ToolResult> executeAsync(
+            ToolContext context, Map<String,Object> arguments) {
+        return java.util.concurrent.CompletableFuture.completedFuture(execute(context, arguments));
+    }
+
     String description();
 
     /** Schema JSON dos parametros (JSON Schema). */

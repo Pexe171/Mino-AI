@@ -65,6 +65,7 @@ public final class AutonomyController {
             current.cancel(reason);
             current = null;
         }
+        for (var pending : queue) pending.cancel(reason);
         queue.clear();
         if (session != null) {
             session.cancel(reason);

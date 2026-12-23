@@ -21,6 +21,12 @@ public final class WaypointManager {
         }
     }
 
+    private final java.util.Map<java.util.UUID,WaypointManager> owners = new java.util.HashMap<>();
+
+    public WaypointManager forOwner(java.util.UUID id) {
+        return owners.computeIfAbsent(id, ignored -> new WaypointManager());
+    }
+
     private final List<Waypoint> waypoints = new ArrayList<>();
 
     public synchronized Waypoint add(String name, int x, int y, int z, String dimension) {

@@ -14,11 +14,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * de cada passo.
  */
 public final class ToolContext {
+    private final String objective;
+    public String objective() { return objective; }
     private final ServerPlayer player;
     private final AtomicBoolean cancelled;
     private final AgentSession agentSession;
 
     public ToolContext(ServerPlayer player, AtomicBoolean cancelled, AgentSession agentSession) {
+        this(player, cancelled, agentSession, "");
+    }
+
+    public ToolContext(ServerPlayer player, AtomicBoolean cancelled, AgentSession agentSession, String objective) {
+        this.objective = objective;
         this.player = player;
         this.cancelled = cancelled == null ? new AtomicBoolean() : cancelled;
         this.agentSession = agentSession;
@@ -49,6 +56,6 @@ public final class ToolContext {
 
     /** Mesmo contexto, agora vinculado a uma sessao do agente. */
     public ToolContext withAgentSession(AgentSession session) {
-        return session == agentSession ? this : new ToolContext(player, cancelled, session);
+        return session == agentSession ? this : new ToolContext(player, cancelled, session, objective);
     }
 }

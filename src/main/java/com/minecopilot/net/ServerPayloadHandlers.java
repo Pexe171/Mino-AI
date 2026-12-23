@@ -58,9 +58,9 @@ public final class ServerPayloadHandlers {
             if (!(context.player() instanceof ServerPlayer player)) return;
             AssistantService service = ServerLifecycle.get(player.getServer());
             boolean stopped = service != null && service.emergencyStop(player);
-            context.reply(AssistantReplyPayload.progress(stopped
+            context.reply(AssistantReplyPayload.response(stopped
                     ? "Agente interrompido."
-                    : "Nenhum agente em execucao."));
+                    : "Nenhum agente em execucao.", "", ""));
         });
     }
 

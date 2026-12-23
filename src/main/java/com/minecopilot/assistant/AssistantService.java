@@ -6,7 +6,7 @@ import com.minecopilot.ai.cache.ResponseCache;
 import com.minecopilot.ai.usage.ModelPricing;
 import com.minecopilot.ai.usage.RateLimiter;
 import com.minecopilot.ai.usage.UsageTracker;
-import com.minecopilot.autonomy.AutonomyController;
+import com.minecopilot.companion.CompanionTaskManager;
 import com.minecopilot.config.AiConfig;
 import com.minecopilot.knowledge.KnowledgeSearch;
 import com.minecopilot.knowledge.ModIndexer;
@@ -26,7 +26,7 @@ import com.minecopilot.provider.http.HttpTransport;
 import com.minecopilot.security.PermissionLevel;
 import com.minecopilot.security.PermissionManager;
 import com.minecopilot.security.SecretStore;
-import com.minecopilot.tools.AgentSession;
+import com.minecopilot.tools.builtin.CompanionStatusTool;
 import com.minecopilot.tools.ToolContext;
 import com.minecopilot.tools.ToolExecutor;
 import com.minecopilot.tools.ToolRegistry;
@@ -88,17 +88,18 @@ public final class AssistantService {
     private final Executor ioExecutor;
     private final ModelPricing pricing;
 
-    private final AutonomyController autonomy = new AutonomyController();
+    private final CompanionTaskManager tasks;
     private final PendingApprovals approvals = new PendingApprovals();
     private final Map<UUID, Long> conversations = new ConcurrentHashMap<>();
     private final Map<UUID, AtomicBoolean> activeAsks = new ConcurrentHashMap<>();
 
-    private volatile AgentSession activeAgent;
+
     private volatile AiProvider provider;
 
     public AssistantService(MinecraftServer server, SecretStore secrets, MemoryStore memory,
                             KnowledgeSearch knowledge, ModIndexer indexState, Executor ioExecutor) {
         this.server = server;
+        this.tasks = new CompanionTaskManager(server);
         this.secrets = secrets;
         this.memory = memory;
         this.history = new ConversationHistory(memory);
@@ -129,6 +130,7 @@ public final class AssistantService {
         toolRegistry.register(new WaypointTool(waypoints));
         toolRegistry.register(new NavigateTool(waypoints, pathfinder));
         toolRegistry.register(new ScanSurroundingsTool());
+        toolRegistry.register(new CompanionStatusTool());
         toolRegistry.register(new AgentTaskTool());
     }
 
@@ -258,39 +260,40 @@ public final class AssistantService {
                                                           Consumer<AssistantEngine.Outcome> onDone) {
         UUID playerId = player.getUUID();
         AtomicBoolean cancelled = new AtomicBoolean();
+        if (activeAsks.containsKey(playerId)) emergencyStop(player);
         activeAsks.put(playerId, cancelled);
 
         boolean toolsEnabled = AiConfig.toolsEnabled();
+        String name = player.getGameProfile().getName();
+        var task = com.minecopilot.companion.CompanionData.get(server).entry(playerId).task;
+        String taskSnapshot = task != null && toolsEnabled ? task.result().dataJson() : "";
         return CompletableFuture
-                .supplyAsync(() -> buildMessages(player, question), ioExecutor)
+                .supplyAsync(() -> buildMessages(playerId, name, question, taskSnapshot), ioExecutor)
                 .thenCompose(messages -> {
                     if (cancelled.get()) {
                         return CompletableFuture.completedFuture(new AssistantEngine.Outcome(
                                 "Acao interrompida pelo jogador.", com.minecopilot.provider.TokenUsage.EMPTY,
                                 List.of(), false));
                     }
-                    // Se o agente ja esta ativo para este jogador, as ferramentas
-                    // compartilham a sessao: a parada de emergencia cancela tudo.
-                    AgentSession session = activeAgent;
-                    if (session != null && !session.playerId().equals(playerId)) session = null;
-                    ToolContext context = new ToolContext(player, cancelled, session);
+                    ToolContext context = new ToolContext(player, cancelled, null, question);
                     List<ToolDefinition> tools = toolsEnabled
                             ? toolRegistry.definitions(permissions.limit())
                             : List.of();
-                    return engine().ask(messages, tools, toolsEnabled ? context : null, onProgress);
+                    return engine().ask(messages, tools, toolsEnabled ? context : null, progress -> {
+                        if (onProgress != null) server.execute(() -> {
+                            if (!cancelled.get()) onProgress.accept(progress);
+                        });
+                    });
                 })
-                .thenApply(outcome -> {
-                    server.execute(() -> onDone.accept(outcome));
-                    return outcome;
-                })
-                .whenComplete((outcome, error) -> {
+                .whenCompleteAsync((outcome, error) -> {
                     activeAsks.remove(playerId, cancelled);
-                    if (outcome != null) {
+                    if (outcome != null && !cancelled.get()) {
+                        onDone.accept(outcome);
                         String answer = outcome.text();
                         ioExecutor.execute(() -> history.appendAnswer(
-                                conversationOf(playerId, player.getGameProfile().getName()), answer));
+                                conversationOf(playerId, name), answer));
                     }
-                });
+                }, server);
     }
 
     /**
@@ -299,7 +302,7 @@ public final class AssistantService {
      * <p>Roda no executor de IO. A pergunta entra no pedido mesmo se a
      * gravacao da memoria falhar.</p>
      */
-    private List<ChatMessage> buildMessages(ServerPlayer player, String question) {
+    private List<ChatMessage> buildMessages(UUID playerId, String name, String question, String taskSnapshot) {
         boolean toolsEnabled = AiConfig.toolsEnabled();
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(SystemPrompts.forChat(toolsEnabled)));
@@ -309,7 +312,10 @@ public final class AssistantService {
             messages.add(ChatMessage.system("Conhecimento relevante do modpack:\n" + knowledgeSummary));
         }
 
-        long conversationId = conversationOf(player.getUUID(), player.getGameProfile().getName());
+        if (!taskSnapshot.isBlank()) {
+            messages.add(ChatMessage.system("Última tarefa deste MINO no início do pedido. Consulte companion_status para atualizar. Dados " + taskSnapshot));
+        }
+        long conversationId = conversationOf(playerId, name);
         messages.addAll(history.forPrompt(conversationId, question, AiConfig.historyMaxMessages()));
         return messages;
     }
@@ -407,66 +413,32 @@ public final class AssistantService {
 
     public void tickAutonomy() {
         sweepApprovals();
-        autonomy.tick(server);
-        AgentSession session = activeAgent;
-        if (session != null && !autonomy.isBusy()) {
-            if (!session.isCancelled()) session.setState(AgentSession.State.FINISHED);
-            autonomy.detach();
-            activeAgent = null;
-        }
+        tasks.tick();
     }
 
-    /**
-     * Devolve a sessao ativa do agente (ou cria uma).
-     *
-     * <p>Reaproveita a sessao existente para que a tecla de emergencia cancele
-     * todas as tarefas encadeadas pela IA na mesma conversa.</p>
-     */
-    public AgentSession startAgent(ServerPlayer player, String goal) {
-        AgentSession existing = activeAgent;
-        if (existing != null && !existing.isCancelled()) {
-            existing.setLastStep(goal);
-            return existing;
-        }
-        AgentSession session = new AgentSession(player.getUUID(), goal);
-        activeAgent = session;
-        autonomy.attach(session);
-        return session;
-    }
+    public CompanionTaskManager tasks() { return tasks; }
 
-    /** Botao de emergencia: cancela pergunta, agente e confirmacoes pendentes. */
     public boolean emergencyStop(ServerPlayer player) {
-        boolean stopped = approvals.hasPending(player.getUUID());
-        AtomicBoolean ask = activeAsks.get(player.getUUID());
-        if (ask != null) {
-            ask.set(true);
-            stopped = true;
-        }
-        if (autonomy.isBusy()) {
-            autonomy.stop("Interrompido pelo jogador");
-            stopped = true;
-        }
-        approvals.resolve(player.getUUID(), false, System.currentTimeMillis(), CONFIRMATION_TTL_MILLIS);
-        AgentSession session = activeAgent;
-        if (session != null) {
-            session.cancel("Interrompido pelo jogador");
-            activeAgent = null;
-            stopped = true;
-        }
-        return stopped;
+        return interrupt(player, false);
     }
 
-    /** Jogador saiu: nada do que ele pediu continua rodando. */
+    public void shutdown() {
+        activeAsks.values().forEach(flag -> flag.set(true));
+        approvals.denyAll("Servidor encerrado");
+        tasks.shutdown();
+    }
+
     public void onPlayerLeft(ServerPlayer player) {
-        AtomicBoolean ask = activeAsks.get(player.getUUID());
-        if (ask != null) ask.set(true);
-        approvals.resolve(player.getUUID(), false, System.currentTimeMillis(), CONFIRMATION_TTL_MILLIS);
-        AgentSession session = activeAgent;
-        if (session != null && session.playerId().equals(player.getUUID())) {
-            autonomy.stop("Jogador saiu do servidor");
-            session.cancel("Jogador saiu do servidor");
-            activeAgent = null;
-        }
+        interrupt(player, true);
+    }
+
+    private boolean interrupt(ServerPlayer player, boolean pause) {
+        var id = player.getUUID();
+        var flag = activeAsks.remove(id);
+        if (flag != null) flag.set(true);
+        boolean pending = approvals.hasPending(id);
+        approvals.resolve(id, false, System.currentTimeMillis(), CONFIRMATION_TTL_MILLIS);
+        return tasks.stop(player, pause) || flag != null || pending;
     }
 
     // --- Acessores -------------------------------------------------------
@@ -501,14 +473,6 @@ public final class AssistantService {
 
     public ModIndexer indexState() {
         return indexState;
-    }
-
-    public AgentSession activeAgent() {
-        return activeAgent;
-    }
-
-    public AutonomyController autonomy() {
-        return autonomy;
     }
 
     public PendingApprovals approvals() {

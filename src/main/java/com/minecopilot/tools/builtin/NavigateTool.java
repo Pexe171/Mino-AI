@@ -64,6 +64,7 @@ public final class NavigateTool implements CopilotTool {
 
     @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
+        var waypoints = this.waypoints.forOwner(context.playerId());
         ServerPlayer player = context.player();
         var origin = player.blockPosition();
         String dimension = player.level().dimension().location().toString();
@@ -76,6 +77,7 @@ public final class NavigateTool implements CopilotTool {
             var wp = waypoints.all().stream()
                     .filter(w -> w.name().equalsIgnoreCase(marker)).findFirst().orElse(null);
             if (wp == null) return ToolResult.error("Marcador nao encontrado: " + marker);
+            if (!wp.dimension().equals(dimension)) return ToolResult.error("Marcador em outra dimensão");
             tx = wp.x();
             ty = wp.y();
             tz = wp.z();
@@ -107,7 +109,7 @@ public final class NavigateTool implements CopilotTool {
 
         return result.reachable()
                 ? ToolResult.ok("Rota encontrada com " + result.path().size() + " passos", Json.toJson(data))
-                : ToolResult.ok("Destino nao alcancavel com seguranca; rota parcial de "
+                : new ToolResult(ToolResult.Status.ERROR, "Destino nao alcancavel com seguranca; rota parcial de "
                     + result.path().size() + " passos. Perigos: " + result.hazards(), Json.toJson(data));
     }
 
