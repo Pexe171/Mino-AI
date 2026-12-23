@@ -5,12 +5,14 @@ import com.minecopilot.net.ClearHistoryPayload;
 import com.minecopilot.net.EmergencyStopPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -20,18 +22,37 @@ import java.util.List;
  * sem bloquear o mundo quando {@code keepGameRunning} esta ativo. A conversa
  * e a resposta chegam por pacotes do servidor, nunca por chamada direta de IA
  * no cliente.</p>
+ *
+ * <p>Layout: cabecalho com titulo e consumo, area de conversa com margem,
+ * separacao entre mensagens e rolagem, entrada de texto com botao Enviar e
+ * uma barra unica de acoes no rodape.</p>
  */
 public final class ChatScreen extends Screen {
-    private static final int PADDING = 8;
+    private static final int PADDING = 10;
     private static final int INPUT_HEIGHT = 20;
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int ROW_GAP = 4;
+    private static final int BUTTON_HEIGHT = 18;
+    private static final int GAP = 6;
+    private static final int LINE_GAP = 3;
+    private static final int HEADER_HEIGHT = 24;
+    private static final int SCROLLBAR_WIDTH = 3;
+
+    private static final int ACCENT = 0xFF5AC8FA;
+    private static final int COLOR_USER = 0xA8E6A0;
+    private static final int COLOR_ASSISTANT = 0xF2F2F2;
+    private static final int COLOR_SYSTEM = 0x9AA8C0;
+    private static final int COLOR_ERROR = 0xFF8080;
+    private static final int COLOR_CONFIRM = 0xFFD060;
+    private static final int COLOR_MUTED = 0x808A9A;
 
     private EditBox input;
     private int scroll;
     private Button approveButton;
     private Button denyButton;
-    private int controlsTop;
+    private int panelLeft;
+    private int panelWidth;
+    private int footerTop;
+    /** Verdadeiro quando a tecla de abertura ja foi solta e o campo pode digitar. */
+    private boolean typingEnabled;
 
     public ChatScreen() {
         super(Component.translatable("minecopilot.chat.title"));
@@ -39,51 +60,46 @@ public final class ChatScreen extends Screen {
 
     @Override
     protected void init() {
-        int panelWidth = Math.min(this.width - 40, 520);
-        int left = (this.width - panelWidth) / 2;
-        int innerLeft = left + PADDING;
+        panelWidth = Math.min(this.width - 40, 560);
+        panelLeft = (this.width - panelWidth) / 2;
+        int innerLeft = panelLeft + PADDING;
         int innerWidth = panelWidth - PADDING * 2;
 
-        // Duas linhas de botoes (confirmação e agente) ocupam o rodape.
-        int controlsHeight = BUTTON_HEIGHT * 2 + ROW_GAP;
-        int inputY = this.height - PADDING - INPUT_HEIGHT - controlsHeight - 6;
-        controlsTop = inputY + INPUT_HEIGHT + 6;
+        // Rodape: entrada + uma linha de acoes.
+        int inputY = this.height - PADDING - INPUT_HEIGHT - GAP - BUTTON_HEIGHT;
+        footerTop = inputY - GAP;
 
-        input = new EditBox(this.font, innerLeft, inputY, innerWidth - 70, INPUT_HEIGHT,
+        int sendWidth = 64;
+        input = new EditBox(this.font, innerLeft, inputY, innerWidth - sendWidth - GAP, INPUT_HEIGHT,
                 Component.translatable("minecopilot.chat.placeholder"));
         input.setMaxLength(4000);
         input.setHint(Component.translatable("minecopilot.chat.placeholder"));
         addRenderableWidget(input);
 
-        addRenderableWidget(Button.builder(Component.translatable("minecopilot.chat.send"), b -> send())
-                .bounds(left + panelWidth - PADDING - 64, inputY, 64, INPUT_HEIGHT)
-                .build());
+        addRenderableWidget(new FlatButton(innerLeft + innerWidth - sendWidth, inputY, sendWidth,
+                INPUT_HEIGHT, Component.translatable("minecopilot.chat.send"), b -> send(), ACCENT));
 
-        // Linha 1: limpar historico e a confirmacao Sim/Nao.
-        int[] widths = split(innerWidth, 100, 60, 60);
-        int x = innerLeft;
-        addRenderableWidget(Button.builder(Component.translatable("minecopilot.chat.clear"),
-                        b -> clearHistory())
-                .bounds(x, controlsTop, widths[0], BUTTON_HEIGHT).build());
-        x += widths[0] + ROW_GAP;
-        approveButton = addRenderableWidget(Button.builder(Component.translatable("minecopilot.chat.approve"),
-                        b -> ClientPayloadHandlers.answerConfirmation(true))
-                .bounds(x, controlsTop, widths[1], BUTTON_HEIGHT).build());
-        x += widths[1] + ROW_GAP;
-        denyButton = addRenderableWidget(Button.builder(Component.translatable("minecopilot.chat.deny"),
-                        b -> ClientPayloadHandlers.answerConfirmation(false))
-                .bounds(x, controlsTop, widths[2], BUTTON_HEIGHT).build());
-
-        // Linha 2: parar o agente e abrir a configuracao do provedor.
-        int secondRow = controlsTop + BUTTON_HEIGHT + ROW_GAP;
-        int half = (innerWidth - ROW_GAP) / 2;
-        addRenderableWidget(Button.builder(Component.translatable("minecopilot.chat.stop_agent"),
-                        b -> stopAgent())
-                .bounds(innerLeft, secondRow, half, BUTTON_HEIGHT).build());
-        addRenderableWidget(Button.builder(Component.translatable("minecopilot.chat.settings"),
-                        b -> Minecraft.getInstance().setScreen(new ProviderConfigScreen()))
-                .bounds(innerLeft + half + ROW_GAP, secondRow, innerWidth - half - ROW_GAP,
-                        BUTTON_HEIGHT).build());
+        // Barra de acoes repartida proporcionalmente: nunca sobrepoe os botoes.
+        int actionsY = inputY + INPUT_HEIGHT + GAP;
+        int[] actions = split(innerWidth, 90, 60, 100, 100, 110);
+        int ax = innerLeft;
+        approveButton = addRenderableWidget(new FlatButton(ax, actionsY, actions[0], BUTTON_HEIGHT,
+                Component.translatable("minecopilot.chat.approve"),
+                b -> ClientPayloadHandlers.answerConfirmation(true), COLOR_CONFIRM));
+        ax += actions[0] + GAP;
+        denyButton = addRenderableWidget(new FlatButton(ax, actionsY, actions[1], BUTTON_HEIGHT,
+                Component.translatable("minecopilot.chat.deny"),
+                b -> ClientPayloadHandlers.answerConfirmation(false), COLOR_ERROR));
+        ax += actions[1] + GAP;
+        addRenderableWidget(new FlatButton(ax, actionsY, actions[2], BUTTON_HEIGHT,
+                Component.translatable("minecopilot.chat.clear"), b -> clearHistory(), 0xFFB0B0B0));
+        ax += actions[2] + GAP;
+        addRenderableWidget(new FlatButton(ax, actionsY, actions[3], BUTTON_HEIGHT,
+                Component.translatable("minecopilot.chat.stop_agent"), b -> stopAgent(), COLOR_ERROR));
+        ax += actions[3] + GAP;
+        addRenderableWidget(new FlatButton(ax, actionsY, actions[4], BUTTON_HEIGHT,
+                Component.translatable("minecopilot.chat.settings"),
+                b -> Minecraft.getInstance().setScreen(new ProviderConfigScreen()), ACCENT));
 
         setInitialFocus(input);
         refresh();
@@ -91,13 +107,27 @@ public final class ChatScreen extends Screen {
         PacketDistributor.sendToServer(new com.minecopilot.net.HistoryRequestPayload());
     }
 
-    /**
-     * Divide a largura disponivel entre botoes, respeitando um minimo.
-     *
-     * <p>Evita que os controles saiam do painel em telas estreitas.</p>
-     */
+    @Override
+    public void tick() {
+        super.tick();
+        if (!typingEnabled) {
+            typingEnabled = focusOnFirstChance();
+        }
+    }
+
+    private void send() {
+        String text = input.getValue().trim();
+        if (text.isEmpty()) return;
+        ClientPayloadHandlers.append(new ChatEntry(ChatEntry.Kind.USER, text, ""));
+        ClientPayloadHandlers.setThinking(true);
+        PacketDistributor.sendToServer(new AskPayload(text));
+        input.setValue("");
+        scroll = 0;
+    }
+
+    /** Divide a largura disponivel entre botoes, respeitando um minimo de 20 px. */
     private static int[] split(int available, int... desired) {
-        int gaps = ROW_GAP * (desired.length - 1);
+        int gaps = GAP * (desired.length - 1);
         int usable = Math.max(desired.length * 20, available - gaps);
         int total = 0;
         for (int value : desired) total += value;
@@ -114,16 +144,6 @@ public final class ChatScreen extends Screen {
         return out;
     }
 
-    private void send() {
-        String text = input.getValue().trim();
-        if (text.isEmpty()) return;
-        ClientPayloadHandlers.append(new ChatEntry(ChatEntry.Kind.USER, text, ""));
-        ClientPayloadHandlers.setThinking(true);
-        PacketDistributor.sendToServer(new AskPayload(text));
-        input.setValue("");
-        scroll = 0;
-    }
-
     private void clearHistory() {
         ClientPayloadHandlers.clearHistory();
         PacketDistributor.sendToServer(new ClearHistoryPayload());
@@ -131,6 +151,7 @@ public final class ChatScreen extends Screen {
 
     private void stopAgent() {
         PacketDistributor.sendToServer(new EmergencyStopPayload());
+        ClientPayloadHandlers.setThinking(false);
     }
 
     @Override
@@ -140,74 +161,147 @@ public final class ChatScreen extends Screen {
         // renderBackground sobrescrito abaixo garante que super.render() nao
         // redesenhe o desfoque por cima do painel.
         graphics.fillGradient(0, 0, this.width, this.height, 0x40101010, 0x80101010);
-        int panelWidth = Math.min(this.width - 40, 520);
-        int left = (this.width - panelWidth) / 2;
+
         int top = PADDING;
-        int bottom = controlsTop - PADDING;
+        int panelBottom = this.height - PADDING;
+        graphics.fill(panelLeft, top, panelLeft + panelWidth, panelBottom, 0xC0101010);
+        graphics.renderOutline(panelLeft, top, panelWidth, panelBottom - top, 0x30FFFFFF);
 
-        graphics.fill(left, top, left + panelWidth, bottom, 0xC0101010);
-        graphics.drawString(this.font, this.title, left + PADDING, top + PADDING, 0xFFFFFF);
-
-        // Consumo da sessao (tokens, custo estimado e provedor ativo).
+        // Cabecalho: titulo a esquerda, consumo a direita.
+        graphics.drawString(this.font, this.title, panelLeft + PADDING, top + 8, 0xFFFFFF);
+        int headerRight = panelLeft + panelWidth - PADDING;
         String costLabel = ClientStatusBar.label();
         if (!costLabel.isBlank()) {
-            graphics.drawString(this.font, costLabel,
-                    left + panelWidth - PADDING - this.font.width(costLabel), top + PADDING, 0x9FE0A0);
+            String fitted = fit(costLabel, panelWidth / 2);
+            graphics.drawString(this.font, fitted, headerRight - this.font.width(fitted),
+                    top + 8, 0x9FE0A0);
+            headerRight -= this.font.width(fitted) + GAP * 2;
         }
-
-        int lineY = top + PADDING + 16;
-        List<ChatEntry> history = ClientPayloadHandlers.history();
-        int maxLines = (bottom - lineY - PADDING) / (this.font.lineHeight + 2);
-        int start = Math.max(0, history.size() - maxLines - scroll);
-
-        for (int i = start; i < history.size() && lineY < bottom - PADDING; i++) {
-            ChatEntry entry = history.get(i);
-            int color = switch (entry.kind()) {
-                case USER -> 0xA0FFA0;
-                case ASSISTANT -> 0xFFFFFF;
-                case SYSTEM -> 0x9090FF;
-                case ERROR -> 0xFF7070;
-                case CONFIRM -> 0xFFD060;
-            };
-            String prefix = switch (entry.kind()) {
-                case USER -> "Voce: ";
-                case ASSISTANT -> "Copilot: ";
-                case SYSTEM -> "";
-                case ERROR -> "Erro: ";
-                case CONFIRM -> "";
-            };
-            for (String line : wrap(prefix + entry.text(), panelWidth - PADDING * 2)) {
-                if (lineY >= bottom - PADDING) break;
-                graphics.drawString(this.font, line, left + PADDING, lineY, color);
-                lineY += this.font.lineHeight + 2;
-            }
-            if (!entry.actions().isBlank() && lineY < bottom - PADDING) {
-                for (String line : wrap("  Ferramentas: " + entry.actions().replace('\n', ';'),
-                        panelWidth - PADDING * 2)) {
-                    if (lineY >= bottom - PADDING) break;
-                    graphics.drawString(this.font, line, left + PADDING, lineY, 0xAAAAAA);
-                    lineY += this.font.lineHeight + 2;
-                }
-            }
-            lineY += 2;
-        }
-
         if (ClientPayloadHandlers.isThinking()) {
-            graphics.drawString(this.font, Component.translatable("minecopilot.chat.thinking"),
-                    left + PADDING, bottom - PADDING - this.font.lineHeight, 0xFFD080);
+            String thinking = Component.translatable("minecopilot.chat.thinking").getString();
+            String fitted = fit(thinking, headerRight - panelLeft - PADDING
+                    - this.font.width(this.title) - GAP * 2);
+            graphics.drawString(this.font, fitted, headerRight - this.font.width(fitted),
+                    top + 8, 0xFFD080);
         }
+        int lineY = top + HEADER_HEIGHT;
+        graphics.hLine(panelLeft + PADDING, panelLeft + panelWidth - PADDING, lineY - 2, 0x30FFFFFF);
+
+        drawConversation(graphics, lineY, footerTop - PADDING);
 
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
+    /**
+     * Desenha a conversa ancorada embaixo (a mensagem mais nova por ultimo) e
+     * rola para tras conforme {@link #scroll}, recortando o que sai da area.
+     */
+    private void drawConversation(GuiGraphics graphics, int top, int bottom) {
+        List<ChatEntry> history = ClientPayloadHandlers.history();
+        int textWidth = panelWidth - PADDING * 2 - SCROLLBAR_WIDTH - 2;
+        int lineHeight = this.font.lineHeight + LINE_GAP;
+        int available = bottom - top;
+
+        if (history.isEmpty()) {
+            graphics.drawString(this.font, Component.translatable("minecopilot.chat.empty"),
+                    panelLeft + PADDING, top, COLOR_MUTED);
+            return;
+        }
+
+        List<List<String>> lines = new ArrayList<>(history.size());
+        List<List<String>> actionLines = new ArrayList<>(history.size());
+        int[] heights = new int[history.size()];
+        int total = 0;
+        for (int i = 0; i < history.size(); i++) {
+            ChatEntry entry = history.get(i);
+            List<String> body = wrap(prefix(entry) + display(entry), textWidth);
+            List<String> actions = entry.actions().isBlank() ? List.of()
+                    : wrap("  " + entry.actions().replace('\n', ';'), textWidth);
+            lines.add(body);
+            actionLines.add(actions);
+            heights[i] = (body.size() + actions.size()) * lineHeight + GAP;
+            total += heights[i];
+        }
+
+        int maxScroll = Math.max(0, total - available);
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+
+        graphics.enableScissor(panelLeft, top, panelLeft + panelWidth, bottom);
+        int y = bottom + scroll; // borda inferior da proxima mensagem a desenhar
+        for (int i = history.size() - 1; i >= 0 && y > top; i--) {
+            int blockHeight = (lines.get(i).size() + actionLines.get(i).size()) * lineHeight;
+            int entryTop = y - blockHeight;
+            int cursor = entryTop;
+            int color = colorFor(history.get(i).kind());
+            for (String line : lines.get(i)) {
+                graphics.drawString(this.font, line, panelLeft + PADDING, cursor, color);
+                cursor += lineHeight;
+            }
+            for (String line : actionLines.get(i)) {
+                graphics.drawString(this.font, line, panelLeft + PADDING, cursor, COLOR_MUTED);
+                cursor += lineHeight;
+            }
+            y = entryTop - GAP;
+        }
+        graphics.disableScissor();
+
+        if (maxScroll > 0) {
+            int thumbHeight = Math.max(12, available * available / total);
+            int thumbTop = top + (available - thumbHeight) * scroll / maxScroll;
+            int x = panelLeft + panelWidth - PADDING + 2;
+            graphics.fill(x, top, x + SCROLLBAR_WIDTH, top + available, 0x30FFFFFF);
+            graphics.fill(x, thumbTop, x + SCROLLBAR_WIDTH, thumbTop + thumbHeight, 0x90FFFFFF);
+        }
+    }
+
+    private static String prefix(ChatEntry entry) {
+        return switch (entry.kind()) {
+            case USER -> "Voce: ";
+            case ASSISTANT -> "Copilot: ";
+            case SYSTEM -> "";
+            case ERROR -> "Erro: ";
+            case CONFIRM -> "";
+        };
+    }
+
+    /**
+     * Texto seguro para exibir: chaves coladas no chat sao mascaradas.
+     *
+     * <p>O historico fica salvo no mundo, entao uma chave digitada na conversa
+     * nunca deve ser mostrada inteira de novo.</p>
+     */
+    private static String display(ChatEntry entry) {
+        return com.minecopilot.security.Redaction.redact(entry.text());
+    }
+
+    private static int colorFor(ChatEntry.Kind kind) {
+        return switch (kind) {
+            case USER -> COLOR_USER;
+            case ASSISTANT -> COLOR_ASSISTANT;
+            case SYSTEM -> COLOR_SYSTEM;
+            case ERROR -> COLOR_ERROR;
+            case CONFIRM -> COLOR_CONFIRM;
+        };
+    }
+
+    /** Corta um texto longo com reticencias para caber na largura. */
+    private String fit(String text, int maxWidth) {
+        if (this.font.width(text) <= maxWidth) return text;
+        String cut = text;
+        while (cut.length() > 1 && this.font.width(cut + "…") > maxWidth) {
+            cut = cut.substring(0, cut.length() - 1);
+        }
+        return cut + "…";
+    }
+
     private List<String> wrap(String text, int maxWidth) {
-        List<String> lines = new java.util.ArrayList<>();
+        List<String> out = new ArrayList<>();
         for (String paragraph : text.split("\n", -1)) {
             StringBuilder current = new StringBuilder();
             for (String word : paragraph.split(" ", -1)) {
                 String candidate = current.isEmpty() ? word : current + " " + word;
                 if (this.font.width(candidate) > maxWidth && !current.isEmpty()) {
-                    lines.add(current.toString());
+                    out.add(current.toString());
                     current = new StringBuilder(word);
                 } else {
                     current = new StringBuilder(candidate);
@@ -215,22 +309,28 @@ public final class ChatScreen extends Screen {
                 while (this.font.width(current.toString()) > maxWidth && current.length() > 1) {
                     int cut = current.length() - 1;
                     while (cut > 1 && this.font.width(current.substring(0, cut)) > maxWidth) cut--;
-                    lines.add(current.substring(0, cut));
+                    out.add(current.substring(0, cut));
                     current = new StringBuilder(current.substring(cut));
                 }
             }
-            lines.add(current.toString());
+            out.add(current.toString());
         }
-        return lines;
+        return out;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (verticalAmount < 0) {
-            scroll = Math.max(0, scroll - 2);
-        } else {
-            scroll += 2;
-        }
+        scroll = Math.max(0, scroll + (verticalAmount < 0 ? -2 : 2) * (this.font.lineHeight + LINE_GAP));
+        return true;
+    }
+
+    /**
+     * O campo so recebe foco quando a tecla que abriu o chat (K) ja foi solta.
+     * Focar antes disso faria a propria tecla de abertura virar texto.
+     */
+    private boolean focusOnFirstChance() {
+        if (KeyBindings.OPEN_CHAT.isDown()) return false;
+        if (!input.isFocused()) input.setFocused(true);
         return true;
     }
 

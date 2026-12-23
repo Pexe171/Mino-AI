@@ -85,9 +85,21 @@ public class AnthropicProvider implements AiProvider {
         return displayName;
     }
 
-    private String baseUrl() {
+    /**
+     * URL base da API, sem barra final.
+     *
+     * <p>Aceita o endpoint com ou sem {@code /v1}: a URL base do Cosmos Pro e
+     * {@code https://br1-api.cosmospro.dev}, e o SDK oficial da Anthropic
+     * acrescenta {@code /v1} sozinho. Aqui a versao e normalizada para que
+     * {@code baseUrl() + "/messages"} sempre chegue ao caminho correto.</p>
+     */
+    String baseUrl() {
         String endpoint = settings.hasEndpoint() ? settings.endpoint() : defaultEndpoint;
         while (endpoint.endsWith("/")) endpoint = endpoint.substring(0, endpoint.length() - 1);
+        if (endpoint.isEmpty()) return endpoint;
+        if (!endpoint.matches("(?i).*/v\\d+([a-z]*\\d*)?")) {
+            endpoint = endpoint + "/v1";
+        }
         return endpoint;
     }
 

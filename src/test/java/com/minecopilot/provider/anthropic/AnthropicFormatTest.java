@@ -133,4 +133,26 @@ class AnthropicFormatTest {
         assertTrue(parsed.toolCalls().isEmpty());
         assertEquals(TokenUsage.EMPTY, parsed.usage());
     }
+
+    @Test
+    void endpointAcceptsUrlWithOrWithoutVersion() {
+        var transport = new com.minecopilot.provider.http.HttpTransport();
+        assertEquals("https://br1-api.cosmospro.dev/v1", baseUrl(
+                "https://br1-api.cosmospro.dev", transport));
+        assertEquals("https://br1-api.cosmospro.dev/v1", baseUrl(
+                "https://br1-api.cosmospro.dev/", transport));
+        assertEquals("https://br1-api.cosmospro.dev/v1", baseUrl(
+                "https://br1-api.cosmospro.dev/v1", transport));
+        assertEquals("https://br1-api.cosmospro.dev/v1", baseUrl(
+                "https://br1-api.cosmospro.dev/v1/", transport));
+        assertEquals("http://localhost:11434/v1", baseUrl(
+                "http://localhost:11434/v1", transport));
+    }
+
+    private static String baseUrl(String endpoint,
+                                  com.minecopilot.provider.http.HttpTransport transport) {
+        var settings = new com.minecopilot.provider.ProviderSettings(
+                "anthropic", endpoint, "sk-x", "claude-sonnet-5-5", 0.7, 100, 10, true);
+        return new AnthropicProvider(settings, transport).baseUrl();
+    }
 }

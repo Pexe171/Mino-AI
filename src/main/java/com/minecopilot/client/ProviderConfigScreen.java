@@ -4,13 +4,15 @@ import com.minecopilot.net.ProviderConfigPayload;
 import com.minecopilot.net.ProviderStatusRequestPayload;
 import com.minecopilot.net.ProviderTestRequestPayload;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Configuracao do provedor dentro do jogo: provedor ativo, chave, endpoint e
@@ -22,15 +24,16 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * deixar em branco mantem o que ja esta configurado.</p>
  */
 public final class ProviderConfigScreen extends Screen {
-    private static final int PADDING = 8;
-    private static final int FIELD_HEIGHT = 20;
-    private static final int LABEL_HEIGHT = 11;
+    private static final int PADDING = 10;
+    private static final int FIELD_HEIGHT = 18;
+    private static final int LABEL_HEIGHT = 10;
     private static final int GAP = 6;
+    private static final int ACCENT = 0xFF5AC8FA;
 
-    private EditBox providerBox;
-    private EditBox keyBox;
-    private EditBox endpointBox;
-    private EditBox modelBox;
+    private EditField providerBox;
+    private EditField keyBox;
+    private EditField endpointBox;
+    private EditField modelBox;
     private String statusLine = "";
     private boolean statusIsError;
     private int panelLeft;
@@ -48,15 +51,15 @@ public final class ProviderConfigScreen extends Screen {
 
     @Override
     protected void init() {
-        panelWidth = Math.min(this.width - 20, 440);
+        panelWidth = Math.min(this.width - 20, 460);
         int contentWidth = panelWidth - PADDING * 2;
-        // Cabecalho (2 linhas) + 4 campos + botoes + status.
-        panelHeight = PADDING + 24 + blockHeight() * 4 + BUTTON_HEIGHT() + 20 + PADDING;
+        // Cabecalho (titulo + dica) + 4 campos + botoes + status.
+        panelHeight = PADDING + 32 + blockHeight() * 4 + FIELD_HEIGHT + 20 + PADDING;
         panelTop = Math.max(PADDING, (this.height - panelHeight) / 2);
         panelLeft = (this.width - panelWidth) / 2;
 
         int fieldLeft = panelLeft + PADDING;
-        int y = panelTop + PADDING + 24;
+        int y = panelTop + PADDING + 32;
 
         providerBox = field(fieldLeft, y, contentWidth,
                 "cosmospro, openai, gemini, anthropic, openai_compatible");
@@ -64,7 +67,7 @@ public final class ProviderConfigScreen extends Screen {
         keyBox = field(fieldLeft, y, contentWidth,
                 "API Key (deixe vazio para manter a atual)");
         // A chave nunca aparece na tela: apenas asteriscos do tamanho do texto.
-        keyBox.setFormatter((text, offset) -> FormattedCharSequence.forward(
+        keyBox.box.setFormatter((text, offset) -> FormattedCharSequence.forward(
                 "*".repeat(text.length()), Style.EMPTY));
         y += blockHeight();
         endpointBox = field(fieldLeft, y, contentWidth, "Endpoint (vazio = manter o atual)");
@@ -74,36 +77,32 @@ public final class ProviderConfigScreen extends Screen {
 
         int[] widths = split(contentWidth, 80, 110, 80);
         int x = fieldLeft;
-        addRenderableWidget(Button.builder(Component.translatable("minecopilot.config.save"), b -> save())
-                .bounds(x, y, widths[0], FIELD_HEIGHT).build());
+        addRenderableWidget(new FlatButton(x, y, widths[0], FIELD_HEIGHT,
+                Component.translatable("minecopilot.config.save"), b -> save(), ACCENT));
         x += widths[0] + GAP;
-        addRenderableWidget(Button.builder(Component.translatable("minecopilot.config.test"), b -> test())
-                .bounds(x, y, widths[1], FIELD_HEIGHT).build());
+        addRenderableWidget(new FlatButton(x, y, widths[1], FIELD_HEIGHT,
+                Component.translatable("minecopilot.config.test"), b -> test(), ACCENT));
         x += widths[1] + GAP;
-        addRenderableWidget(Button.builder(Component.translatable("minecopilot.config.back"), b -> onClose())
-                .bounds(x, y, widths[2], FIELD_HEIGHT).build());
+        addRenderableWidget(new FlatButton(x, y, widths[2], FIELD_HEIGHT,
+                Component.translatable("minecopilot.config.back"), b -> onClose(), 0xFFB0B0B0));
 
-        setInitialFocus(providerBox);
+        setInitialFocus(providerBox.box);
         ClientPayloadHandlers.ProviderStatus last = ClientPayloadHandlers.lastProviderStatus();
         if (last != null) {
             applyStatus(last);
         } else {
-            providerBox.setValue(com.minecopilot.config.AiConfig.defaultProvider());
-            keyBox.setHint(Component.translatable("minecopilot.config.key_missing"));
+            providerBox.box.setValue(com.minecopilot.config.AiConfig.defaultProvider());
+            keyBox.box.setHint(Component.translatable("minecopilot.config.key_missing"));
         }
         PacketDistributor.sendToServer(new ProviderStatusRequestPayload());
     }
 
-    private static int BUTTON_HEIGHT() {
-        return FIELD_HEIGHT;
-    }
-
-    private EditBox field(int x, int y, int width, String hint) {
+    private EditField field(int x, int y, int width, String hint) {
         EditBox box = new EditBox(this.font, x, y, width, FIELD_HEIGHT, Component.literal(hint));
         box.setMaxLength(4096);
         box.setHint(Component.literal(hint));
         addRenderableWidget(box);
-        return box;
+        return new EditField(box, hint);
     }
 
     /** Divide a largura disponivel entre os botoes (nunca sai do painel). */
@@ -128,14 +127,14 @@ public final class ProviderConfigScreen extends Screen {
     /** O servidor respondeu com o estado real do provedor. */
     void applyStatus(ClientPayloadHandlers.ProviderStatus status) {
         if (status == null || providerBox == null) return;
-        if (!status.providerId().isBlank()) providerBox.setValue(status.providerId());
-        endpointBox.setValue(status.endpoint() == null ? "" : status.endpoint());
-        modelBox.setValue(status.model() == null ? "" : status.model());
-        keyBox.setValue("");
-        keyBox.setHint(status.hasKey()
+        if (!status.providerId().isBlank()) providerBox.box.setValue(status.providerId());
+        endpointBox.box.setValue(status.endpoint() == null ? "" : status.endpoint());
+        modelBox.box.setValue(status.model() == null ? "" : status.model());
+        keyBox.box.setValue("");
+        keyBox.box.setHint(status.hasKey()
                 ? Component.translatable("minecopilot.config.key_keep", status.maskedKey())
                 : Component.translatable("minecopilot.config.key_missing"));
-        setStatus((status.hasKey() ? "Chave atual: " + status.maskedKey() : "Sem chave configurada"),
+        setStatus(status.hasKey() ? "Chave atual: " + status.maskedKey() : "Sem chave configurada",
                 !status.hasKey());
     }
 
@@ -151,10 +150,10 @@ public final class ProviderConfigScreen extends Screen {
      * em que fica em memoria no cliente.</p>
      */
     private void save() {
-        String providerId = providerBox.getValue().trim().toLowerCase(java.util.Locale.ROOT);
-        String key = keyBox.getValue();
-        String endpoint = endpointBox.getValue().trim();
-        String model = modelBox.getValue().trim();
+        String providerId = providerBox.box.getValue().trim().toLowerCase(java.util.Locale.ROOT);
+        String key = keyBox.box.getValue();
+        String endpoint = endpointBox.box.getValue().trim();
+        String model = modelBox.box.getValue().trim();
         if (providerId.isEmpty()) {
             setStatus("Informe o provedor.", true);
             return;
@@ -164,12 +163,12 @@ public final class ProviderConfigScreen extends Screen {
             return;
         }
         PacketDistributor.sendToServer(new ProviderConfigPayload(providerId, key, endpoint, model));
-        keyBox.setValue("");
+        keyBox.box.setValue("");
         setStatus("Enviando ao servidor...", false);
     }
 
     private void test() {
-        String providerId = providerBox.getValue().trim().toLowerCase(java.util.Locale.ROOT);
+        String providerId = providerBox.box.getValue().trim().toLowerCase(java.util.Locale.ROOT);
         PacketDistributor.sendToServer(new ProviderTestRequestPayload(providerId));
         setStatus("Testando conexao...", false);
     }
@@ -178,10 +177,11 @@ public final class ProviderConfigScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         // Mesmo criterio do chat: mundo visivel, sem desfoque.
         graphics.fillGradient(0, 0, this.width, this.height, 0x40101010, 0x80101010);
-        graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, 0xC0101010);
+        graphics.fill(panelLeft, panelTop, panelLeft + panelWidth, panelTop + panelHeight, 0xD0101010);
+        graphics.renderOutline(panelLeft, panelTop, panelWidth, panelHeight, 0x30FFFFFF);
         graphics.drawString(this.font, this.title, panelLeft + PADDING, panelTop + PADDING, 0xFFFFFF);
         graphics.drawString(this.font, Component.translatable("minecopilot.config.hint_key"),
-                panelLeft + PADDING, panelTop + PADDING + 12, 0x9FE0A0);
+                panelLeft + PADDING, panelTop + PADDING + 11, 0x9FE0A0);
 
         label(graphics, Component.translatable("minecopilot.config.provider"), providerBox);
         label(graphics, Component.translatable("minecopilot.config.key"), keyBox);
@@ -196,8 +196,8 @@ public final class ProviderConfigScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    private void label(GuiGraphics graphics, Component text, EditBox box) {
-        graphics.drawString(this.font, text, box.getX(), box.getY() - 10, 0xAAAAAA);
+    private void label(GuiGraphics graphics, Component text, EditField field) {
+        graphics.drawString(this.font, text, field.box.getX(), field.box.getY() - 10, 0xAAAAAA);
     }
 
     @Override
@@ -223,4 +223,7 @@ public final class ProviderConfigScreen extends Screen {
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         // intencionalmente vazio
     }
+
+    /** Campo de texto com a dica usada quando o valor esta vazio. */
+    private record EditField(EditBox box, String hint) {}
 }
