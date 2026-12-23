@@ -12,6 +12,7 @@ public final class ClientPayloadHandlers {
     private static final List<ChatEntry> HISTORY = new ArrayList<>();
     private static volatile boolean thinking;
     private static volatile String pendingConfirmation = "";
+    private static volatile ProviderStatus LAST_STATUS;
 
     private ClientPayloadHandlers() {}
 
@@ -71,7 +72,29 @@ public final class ClientPayloadHandlers {
         });
     }
 
-    /** Responde a confirmacao pendente (botoes da tela). */
+    /** O servidor envia o estado do provedor para a tela de configuracao. */
+    public static void handleProviderStatus(com.minecopilot.net.ProviderStatusPayload payload,
+                                            IPayloadContext context) {
+        context.enqueueWork(() -> {
+            ProviderStatus latest = new ProviderStatus(payload.providerId(), payload.endpoint(),
+                    payload.model(), payload.maskedKey(), payload.hasKey());
+            LAST_STATUS = latest;
+            if (net.minecraft.client.Minecraft.getInstance().screen instanceof ProviderConfigScreen screen) {
+                screen.applyStatus(latest);
+            }
+        });
+    }
+
+    /** Ultimo estado recebido (usado quando a tela abre depois do pacote). */
+    public static ProviderStatus lastProviderStatus() {
+        return LAST_STATUS;
+    }
+
+    /** Estado de um provedor como o servidor o conhece (chave ja mascarada). */
+    public record ProviderStatus(String providerId, String endpoint, String model,
+                                 String maskedKey, boolean hasKey) {}
+
+    /** Resposta a confirmacao pendente (botoes da tela). */
     static void answerConfirmation(boolean approved) {
         pendingConfirmation = "";
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(

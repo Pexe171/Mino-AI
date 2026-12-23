@@ -12,23 +12,17 @@
 1. Instale o NeoForge para 1.21.1: https://neoforged.net
 2. Abra a pasta da sua instalacao (no launcher oficial: `.minecraft`).
 3. Copie o arquivo `minecopilot-0.1.0.jar` para a pasta `mods/`.
-4. Inicie o jogo uma vez.
-5. Feche o jogo e edite os arquivos em `config/`:
-   - `minecopilot-ai.toml` - provedor, modelo, endpoint
-   - `minecopilot-general.toml` - privacidade, interface, autonomia
-   - `minecopilot-voice.toml` - voz
-6. Coloque a API Key em `config/minecopilot-secrets.json`:
+4. Inicie o jogo, entre em um mundo e pressione **K**.
+5. Clique em **Configuracoes** na tela do chat e informe, no proprio jogo:
+   - **Provedor** ativo (por exemplo `cosmospro`, `openai`, `gemini`, `anthropic`
+     ou `openai_compatible` para Ollama/LM Studio);
+   - **API Key** (o campo mostra apenas asteriscos; ela e gravada em
+     `config/minecopilot-secrets.json` pelo mod, com permissao restrita);
+   - **Endpoint** e **Modelo** (deixe em branco para manter o que ja existe);
+6. Clique em **Salvar** e, se quiser, em **Testar conexao**.
 
-```json
-{
-  "provider.cosmospro": "SUA-CHAVE-AQUI"
-}
-```
-
-O nome da chave e `provider.<id do provedor>` (por exemplo `provider.openai`,
-`provider.gemini`).
-
-7. Inicie o jogo e pressione **K** para abrir o MineCopilot.
+Os arquivos em `config/` continuam existindo para ajustes finos (privacidade,
+indexacao, autonomia, voz):
 
 ## Instalacao em servidor dedicado
 
@@ -65,7 +59,7 @@ minecopilot/usage.json                  <- historico de consumo
 | Problema | Solucao |
 |---|---|
 | O jogo nao abre a tela com K | Verifique conflito de tecla em Opcoes > Controles |
-| "Nenhum provedor configurado" | Preencha `provider.*` em `minecopilot-secrets.json` e o modelo em `minecopilot-ai.toml` |
+| "Nenhum provedor configurado" | Abra Configuracoes (K) e informe a chave, o endpoint e o modelo do provedor |
 | "A API recusou as credenciais" | Chave invalida/expirada: gere outra |
 | "Sem conexao com a API" | Verifique internet, firewall e o endpoint |
 | SQLite indisponivel no log | Use o fallback JSON automatico ou instale o driver empacotado |

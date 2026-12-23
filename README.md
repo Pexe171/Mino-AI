@@ -65,6 +65,7 @@ Sem endpoint/credenciais, o provedor informa claramente que falta configuracao e
 - Ao abrir, o chat recarrega a conversa salva no servidor.
 - Quando a IA pede uma acao perigosa, aparecem os botoes **Sim** / **Nao**: nada acontece no mundo antes da sua resposta (o pedido expira em alguns minutos).
 - "Limpar historico" apaga a conversa exibida e a salva no servidor; "Parar agente" interrompe tudo o que estiver rodando.
+- "Configuracoes" abre a tela do provedor para colar a API Key e ajustar endpoint e modelo sem sair do jogo.
 - O jogo nao pausa quando `keepGameRunning = true`.
 
 ## Voz

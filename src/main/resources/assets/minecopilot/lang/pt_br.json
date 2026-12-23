@@ -18,5 +18,16 @@
   "minecopilot.chat.deny": "Nao",
   "minecopilot.chat.stop_agent": "Parar agente",
   "minecopilot.chat.history_cleared": "Historico da conversa apagado.",
-  "minecopilot.chat.no_history": "Nenhuma conversa anterior neste mundo."
+  "minecopilot.chat.no_history": "Nenhuma conversa anterior neste mundo.",
+  "minecopilot.config.title": "MineCopilot - Configuracao",
+  "minecopilot.config.provider": "Provedor",
+  "minecopilot.config.key": "API Key",
+  "minecopilot.config.endpoint": "Endpoint",
+  "minecopilot.config.model": "Modelo",
+  "minecopilot.config.save": "Salvar",
+  "minecopilot.config.test": "Testar conexao",
+  "minecopilot.config.back": "Voltar",
+  "minecopilot.config.hint_key": "A chave fica salva no seu computador e nunca e exibida.",
+  "minecopilot.config.key_keep": "Chave atual: %s (deixe vazio para manter)",
+  "minecopilot.config.key_missing": "API Key ainda nao configurada"
 }

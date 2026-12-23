@@ -19,5 +19,7 @@ final class ClientNetworkRegistration {
                 com.minecopilot.client.ClientPayloadHandlers::handleConfirmRequest);
         registrar.playToClient(HistoryPayload.TYPE, HistoryPayload.CODEC,
                 com.minecopilot.client.ClientPayloadHandlers::handleHistory);
+        registrar.playToClient(ProviderStatusPayload.TYPE, ProviderStatusPayload.CODEC,
+                com.minecopilot.client.ClientPayloadHandlers::handleProviderStatus);
     }
 }

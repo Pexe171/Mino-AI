@@ -164,4 +164,55 @@ public final class AiConfig {
             default -> "";
         };
     }
+
+    // --- Alteracoes em tempo de execucao (tela de configuracao in-game) -----
+    //
+    // Os metodos abaixo apenas alteram o valor em memoria; quem grava o TOML
+    // em disco e persist(). A tela in-game chama os dois fora da thread do
+    // servidor para nao bloquear o tick.
+
+    /** Troca o provedor padrao (sem gravar em disco). */
+    public static void setDefaultProvider(String providerId) {
+        if (providerId == null || providerId.isBlank()) return;
+        DEFAULT_PROVIDER.set(providerId.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Ajusta o endpoint de um provedor (sem gravar em disco). */
+    public static void setEndpoint(String providerId, String endpoint) {
+        ModConfigSpec.ConfigValue<String> value = endpointValue(providerId);
+        if (value != null) value.set(endpoint == null ? "" : endpoint.trim());
+    }
+
+    /** Ajusta o modelo de um provedor (sem gravar em disco). */
+    public static void setModel(String providerId, String model) {
+        ModConfigSpec.ConfigValue<String> value = modelValue(providerId);
+        if (value != null) value.set(model == null ? "" : model.trim());
+    }
+
+    /** Grava o TOML em disco com as alteracoes feitas em memoria. */
+    public static void persist() {
+        if (SPEC.isLoaded()) SPEC.save();
+    }
+
+    private static ModConfigSpec.ConfigValue<String> endpointValue(String providerId) {
+        return switch (providerId == null ? "" : providerId.toLowerCase(java.util.Locale.ROOT)) {
+            case "cosmospro" -> COSMOS_ENDPOINT;
+            case "openai" -> OPENAI_ENDPOINT;
+            case "gemini" -> GEMINI_ENDPOINT;
+            case "anthropic" -> ANTHROPIC_ENDPOINT;
+            case "openai_compatible" -> CUSTOM_ENDPOINT;
+            default -> null;
+        };
+    }
+
+    private static ModConfigSpec.ConfigValue<String> modelValue(String providerId) {
+        return switch (providerId == null ? "" : providerId.toLowerCase(java.util.Locale.ROOT)) {
+            case "cosmospro" -> COSMOS_MODEL;
+            case "openai" -> OPENAI_MODEL;
+            case "gemini" -> GEMINI_MODEL;
+            case "anthropic" -> ANTHROPIC_MODEL;
+            case "openai_compatible" -> CUSTOM_MODEL;
+            default -> null;
+        };
+    }
 }

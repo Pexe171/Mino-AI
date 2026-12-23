@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 ## [0.1.0] - 2026-12-22
 
 ### Adicionado
+- Tela de configuracao do provedor dentro do jogo (botao Configuracoes no chat):
+  provedor ativo, API Key (campo sempre mascarado), endpoint, modelo e teste de conexao.
+  A chave e gravada pelo mod no cofre local com permissao restrita; quem altera
+  precisa ser operador (ou o dono do mundo no singleplayer).
 - Bootstrap do projeto NeoForge 21.1.268 para Minecraft 1.21.1 com Gradle 8.14.2 e Java 21.
 - Arquitetura de provedores intercambiaveis (`AiProvider`): Cosmos Pro, OpenAI, Gemini, Anthropic e APIs compativeis com OpenAI.
 - Traducao completa de formatos de requisicao/resposta por provedor, com ferramentas estruturadas.

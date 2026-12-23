@@ -12,6 +12,8 @@ Atualizado em 2026-12-22 (versao 0.1.0).
 - Botoes **Sim / Nao** para confirmar acoes perigosas pedidas pela IA.
 - Mensagens de progresso durante o raciocinio com ferramentas.
 - Linha de consumo (provedor ativo, requisicoes, tokens e custo estimado) na tela do chat.
+- Configuracao do provedor dentro do jogo (botao Configuracoes): provedor ativo, API Key,
+  endpoint e modelo, com campo de chave sempre mascarado e botao de testar conexao.
 - Configuracoes em TOML (geral, IA, voz) e tela de configuracao do NeoForge.
 - Textos em portugues e ingles.
 
@@ -72,6 +74,5 @@ Atualizado em 2026-12-22 (versao 0.1.0).
 | Construcao autonoma de estruturas | Depende do sistema de mineracao validado | Proxima fase do agente |
 | Combate com escudo/poção | Precisa de logica de itens e cooldown propria | Fase futura |
 | Embeddings reais | Nenhum provedor de embeddings integrado | A busca textual cobre hoje |
-| Tela customizada de provedores | Configs TOML ja funcionam | Fase de polimento |
 | Traducao remota de voz | Depende de servico externo | Opcional |
 | Testes de jogo automatizados | Exigem servidor de game test | `gradlew runGameTestServer` |

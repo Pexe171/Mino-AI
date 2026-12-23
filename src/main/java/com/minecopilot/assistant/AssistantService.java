@@ -169,6 +169,59 @@ public final class AssistantService {
         provider = null;
     }
 
+    /**
+     * Aplica chave, endpoint e modelo digitados pelo jogador.
+     *
+     * <p>Roda fora da thread do servidor (IO de arquivo); a leitura dos
+     * valores TOML e a gravacao do cofre acontecem aqui mesmo. O endpoint e o
+     * modelo so sobrescrevem o TOML quando vieram preenchidos, para nao apagar
+     * um padrao bom com campo vazio.</p>
+     *
+     * @return resumo seguro (nada da chave em texto) para exibir ao jogador
+     */
+    public synchronized String applyProviderSettings(String providerId, String apiKey,
+                                                     String endpoint, String model) {
+        String id = com.minecopilot.security.ProviderConfigInput.cleanProviderId(providerId);
+        if (id.isEmpty() || ProviderRegistry.get(id) == null) {
+            return "Provedor desconhecido: " + id;
+        }
+        String key = com.minecopilot.security.ProviderConfigInput.cleanKey(apiKey);
+        String end = com.minecopilot.security.ProviderConfigInput.cleanEndpoint(endpoint);
+        String mod = com.minecopilot.security.ProviderConfigInput.cleanModel(model);
+
+        boolean changed = false;
+        if (!key.isEmpty()) {
+            secrets.put(id, key);
+            changed = true;
+        }
+        if (!end.isEmpty()) {
+            AiConfig.setEndpoint(id, end);
+            changed = true;
+        }
+        if (!mod.isEmpty()) {
+            AiConfig.setModel(id, mod);
+            changed = true;
+        }
+        if (!id.equals(defaultProviderId())) {
+            AiConfig.setDefaultProvider(id);
+            changed = true;
+        }
+        if (!changed) return "Nada para salvar.";
+        AiConfig.persist();
+        provider = null;
+
+        StringBuilder message = new StringBuilder("Configuracao salva para ")
+                .append(ProviderRegistry.get(id).displayName()).append('.');
+        message.append(" Chave: ").append(key.isEmpty()
+                ? (secrets.has(id) ? "mantida (" + maskedSecret(id) + ")" : "nao informada")
+                : "atualizada (" + maskedSecret(id) + ")");
+        message.append(" Endpoint: ").append(AiConfig.endpointFor(id).isBlank()
+                ? "(padrao do provedor)" : AiConfig.endpointFor(id));
+        message.append(" Modelo: ").append(AiConfig.modelFor(id).isBlank()
+                ? "(padrao do provedor)" : AiConfig.modelFor(id));
+        return message.toString();
+    }
+
     public String maskedSecret(String providerId) {
         return ProviderSettings.mask(secrets.get(providerId));
     }

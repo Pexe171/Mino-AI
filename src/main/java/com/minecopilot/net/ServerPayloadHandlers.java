@@ -94,6 +94,76 @@ public final class ServerPayloadHandlers {
         });
     }
 
+    // --- Configuracao do provedor pela tela do jogo -----------------------
+
+    /**
+     * Quem pode alterar credenciais.
+     *
+     * <p>No singleplayer (ou LAN do dono do mundo) e o proprio jogador; em
+     * servidor dedicado apenas operadores. Sem isso qualquer jogador poderia
+     * trocar a chave usada pelo servidor.</p>
+     */
+    private static boolean mayConfigure(ServerPlayer player) {
+        if (player.hasPermissions(2)) return true;
+        return player.getServer() != null
+                && player.getServer().isSingleplayerOwner(player.getGameProfile());
+    }
+
+    public static void handleProviderStatusRequest(ProviderStatusRequestPayload payload,
+                                                   IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) return;
+            AssistantService service = ServerLifecycle.get(player.getServer());
+            if (service == null) return;
+            String providerId = service.defaultProviderId();
+            context.reply(new ProviderStatusPayload(providerId,
+                    com.minecopilot.config.AiConfig.endpointFor(providerId),
+                    com.minecopilot.config.AiConfig.modelFor(providerId),
+                    service.maskedSecret(providerId),
+                    !service.maskedSecret(providerId).isEmpty()));
+        });
+    }
+
+    public static void handleProviderConfig(ProviderConfigPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) return;
+            if (!mayConfigure(player)) {
+                context.reply(AssistantReplyPayload.error(
+                        "Apenas operadores podem alterar a chave do MineCopilot neste servidor."));
+                return;
+            }
+            AssistantService service = ServerLifecycle.get(player.getServer());
+            if (service == null) return;
+            // Gravar chave e TOML e IO de disco: sai da thread do servidor.
+            java.util.concurrent.CompletableFuture
+                    .supplyAsync(() -> service.applyProviderSettings(payload.providerId(),
+                            payload.apiKey(), payload.endpoint(), payload.model()),
+                            com.minecopilot.provider.openai.ProviderExecutors.io())
+                    .thenAccept(message -> player.getServer().execute(() -> {
+                        context.reply(AssistantReplyPayload.progress(message));
+                        context.reply(new ProviderStatusPayload(service.defaultProviderId(),
+                                com.minecopilot.config.AiConfig.endpointFor(service.defaultProviderId()),
+                                com.minecopilot.config.AiConfig.modelFor(service.defaultProviderId()),
+                                service.maskedSecret(service.defaultProviderId()),
+                                !service.maskedSecret(service.defaultProviderId()).isEmpty()));
+                    }));
+        });
+    }
+
+    public static void handleProviderTest(ProviderTestRequestPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) return;
+            AssistantService service = ServerLifecycle.get(player.getServer());
+            if (service == null) return;
+            String providerId = payload.providerId().isBlank()
+                    ? service.defaultProviderId() : payload.providerId();
+            service.testProvider(providerId).thenAccept(health ->
+                    player.getServer().execute(() -> context.reply(
+                            AssistantReplyPayload.progress((health.ok() ? "Teste OK: " : "Teste falhou: ")
+                                    + health.message()))));
+        });
+    }
+
     /** Garante que o cliente receba uma mensagem legivel mesmo em erro interno. */
     public static void safeReply(IPayloadContext context, String message) {
         try {

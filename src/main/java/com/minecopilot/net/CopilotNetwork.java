@@ -21,6 +21,12 @@ public final class CopilotNetwork {
                 ServerPayloadHandlers::handleClearHistory);
         registrar.playToServer(HistoryRequestPayload.TYPE, HistoryRequestPayload.CODEC,
                 ServerPayloadHandlers::handleHistoryRequest);
+        registrar.playToServer(ProviderStatusRequestPayload.TYPE, ProviderStatusRequestPayload.CODEC,
+                ServerPayloadHandlers::handleProviderStatusRequest);
+        registrar.playToServer(ProviderConfigPayload.TYPE, ProviderConfigPayload.CODEC,
+                ServerPayloadHandlers::handleProviderConfig);
+        registrar.playToServer(ProviderTestRequestPayload.TYPE, ProviderTestRequestPayload.CODEC,
+                ServerPayloadHandlers::handleProviderTest);
         // O handler do cliente referencia classes exclusivas do cliente; registra-lo
         // em um metodo separado garante que o servidor dedicado nunca as carregue.
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
