@@ -11,10 +11,11 @@ O MineCopilot conversa por texto (e voz), conhece os mods instalados, consulta o
 - **Voz**: fale (tecla `V`) e o texto aparece no chat; opcionalmente o assistente responde em audio. Sem microfone ou servico, o chat por texto continua funcionando e uma mensagem explica o motivo.
 - **Conhecimento do modpack**: indexa itens, blocos, entidades, receitas, tags, traducoes, configuracoes e documentacao dos mods instalados. Mods desconhecidos sao cobertos por adaptadores genericos.
 - **Consultas reais do jogo**: o assistente usa ferramentas para ler vida, fome, experiencia, posicao, bioma, inventario, bloco observado, entidades proximas e receitas reais.
-- **Copiloto executor**: a IA pode pedir ferramentas (`player_status`, `search_items`, `lookup_recipes`, `list_mods`, `nearby_entities`, `waypoints`, `navigate_to`), ler os resultados e continuar raciocinando.
-- **Permissoes e seguranca**: cada ferramenta tem nivel de permissao; acoes que alteram o mundo pedem confirmacao; tecla `P` interrompe o agente imediatamente.
-- **Memoria persistente**: conversas, preferencias, fatos e objetivos em SQLite (com fallback JSON automatico).
-- **Controle de custo**: contagem de tokens, historico de consumo, limite de requisicoes por minuto, orcamento diario e cache de respostas.
+- **Copiloto executor**: a IA pode pedir ferramentas (`player_status`, `search_items`, `lookup_recipes`, `list_mods`, `nearby_entities`, `waypoints`, `navigate_to`, `scan_surroundings`, `agent_task`), ler os resultados e continuar raciocinando.
+- **Agente autonomo**: executa caminhar, coletar, combater e minerar (quando autorizado) por tarefas encadeadas, com timeout, uma por vez e sem travar o jogo.
+- **Permissoes e seguranca**: cada ferramenta tem nivel de permissao; acoes que alteram o mundo pedem confirmacao real na tela (Sim/Nao); tecla `P` interrompe pergunta, agente e confirmacoes de uma vez.
+- **Memoria persistida**: conversas por jogador (recarregadas ao abrir o chat), preferencias, fatos e objetivos em SQLite (com fallback JSON automatico).
+- **Controle de custo**: contagem de tokens, historico de consumo em disco, limite de requisicoes por minuto, orcamento diario, cache de respostas e linha de consumo no chat.
 
 ## Instalacao
 
@@ -61,7 +62,9 @@ Sem endpoint/credenciais, o provedor informa claramente que falta configuracao e
 
 - `K` abre/fecha o MineCopilot.
 - Digite a mensagem e pressione Enter ou Enviar.
-- "Limpar historico" apaga a conversa exibida; "Parar agente" envia um pedido de interrupcao.
+- Ao abrir, o chat recarrega a conversa salva no servidor.
+- Quando a IA pede uma acao perigosa, aparecem os botoes **Sim** / **Nao**: nada acontece no mundo antes da sua resposta (o pedido expira em alguns minutos).
+- "Limpar historico" apaga a conversa exibida e a salva no servidor; "Parar agente" interrompe tudo o que estiver rodando.
 - O jogo nao pausa quando `keepGameRunning = true`.
 
 ## Voz
@@ -87,8 +90,9 @@ A indexacao roda em segundo plano e nao trava o jogo. Mods adicionados ou removi
 Niveis de permissao: `READ` < `SUGGEST` < `ACT` < `WORLD_MODIFY` < `DANGEROUS`.
 
 - Leitura e sugestao rodam direto.
-- Alteracoes de mundo exigem confirmacao do jogador.
-- O executor valida os parametros contra o schema, evita repeticao infinita, roda na thread do servidor e respeita o cancelamento imediato (`P`).
+- Alteracoes de mundo exigem confirmacao do jogador na tela.
+- O teto do que a IA pode pedir e configuravel em `tools.maxPermission` (padrao `world_modify`); acima disso a acao e negada antes mesmo de perguntar.
+- O executor valida os parametros contra o schema, evita repeticao infinita, roda na thread do servidor e respeita o cancelamento imediato (`P`), inclusive durante uma confirmacao pendente.
 
 ## Solucao de problemas
 
@@ -102,7 +106,7 @@ Niveis de permissao: `READ` < `SUGGEST` < `ACT` < `WORLD_MODIFY` < `DANGEROUS`.
 
 ## Limitacoes conhecidas
 
-- O agente autonomo de gameplay completo (minerar/combater/construir sozinho) esta em desenvolvimento por etapas: percepcao, navegacao segura e marcadores ja funcionam; as demais habilidades estao documentadas em `docs/LIMITES.md`.
+- O agente autonomo executa caminhada, coleta, combate e mineracao supervisionada; construcao autonoma de estruturas e combate avancado (escudo, pocao) ainda nao existem. Detalhes em `docs/LIMITES.md`.
 - Traducao automatica de voz depende de servico externo configurado.
 - Nenhuma inteligencia artificial e executada offline: sem servico, o chat responde apenas com erro explicativo.
 - Testes de jogo real precisam de uma sessao grafica; os testes automatizados cobrem logica e formatos.
@@ -123,4 +127,4 @@ Documentacao tecnica em `docs/DEVELOPERS.md`.
 
 ## Licenca
 
-Todos os direitos reservados (2026). Consulte `LICENSE`.
+MIT (2026). Consulte `LICENSE`.
