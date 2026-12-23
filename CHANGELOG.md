@@ -15,6 +15,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
   que ofuscava o mundo; agora o jogo aparece atras com um leve escurecimento.
 - Declaracao de dependencia do NeoForge: o mod exigia 21.1.268 e recusava modpacks na mesma
   linha 21.1.x (por exemplo 21.1.248). Agora aceita qualquer 21.1.x.
+- Tecla K: a mesma tecla que abria o chat era digitada no campo de texto logo em seguida.
+  O campo so recebe foco depois que a tecla de abertura e solta.
+- Chaves de API coladas na conversa agora aparecem mascaradas no historico (e sao
+  redigidas antes de qualquer log).
 
 ### Adicionado
 - Tela de configuracao do provedor dentro do jogo (botao Configuracoes no chat):
@@ -39,6 +43,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 - Configuracoes em tres arquivos TOML (geral, IA, voz).
 - Testes unitarios de formatos de provedor, validacao de ferramentas, permissoes, cache, rate limit, uso de tokens e contexto.
 - Documentacao inicial em portugues.
+
+### Interface (mesma versao)
+
+- Chat redesenhado: painel unico com cabecalho (titulo, consumo e "Pensando..."), conversa com
+  margem, separacao entre mensagens e rolagem com barra, entrada de texto que nao se sobrepoe
+  aos botoes e barra de acoes repartida proporcionalmente (nunca sobrepoe em tela estreita).
+- Botoes proprios no estilo do painel (`FlatButton`), com destaque ao passar o mouse, usados
+  no chat e nas configuracoes.
+- Tela de configuracoes reorganizada: rotulos separados dos campos, chave sempre mascarada e
+  status do provedor no rodape.
 
 ### Agente autonomo e integracao (mesma versao, apos revisao)
 - Fila de tarefas do agente com timeout, uma tarefa por vez e execucao sem travar o tick.
