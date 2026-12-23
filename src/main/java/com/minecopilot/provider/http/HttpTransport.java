@@ -68,22 +68,55 @@ public final class HttpTransport {
     /** Converte um status HTTP em uma excecao apropriada (ou nada, se 2xx). */
     public static void checkStatus(int status, String body) throws ProviderException {
         if (status >= 200 && status < 300) return;
-        String snippet = body == null ? "" : body.substring(0, Math.min(body.length(), 300));
+        String detail = errorDetail(body);
+        String suffix = detail.isBlank() ? "" : ": " + detail;
         switch (status) {
             case 401, 403 -> throw new ProviderException(ProviderException.Kind.AUTH,
-                    "Credenciais recusadas pela API (HTTP " + status + ")");
+                    "Credenciais recusadas pela API (HTTP " + status + ")" + suffix);
             case 429 -> throw new ProviderException(ProviderException.Kind.RATE_LIMIT,
-                    "Limite de requisicoes atingido (HTTP 429)");
+                    "Limite de requisicoes atingido (HTTP 429)" + suffix);
             case 404 -> throw new ProviderException(ProviderException.Kind.INVALID_RESPONSE,
-                    "Endpoint nao encontrado (HTTP 404): " + snippet);
+                    "Endpoint nao encontrado (HTTP 404)" + suffix);
             default -> {
                 if (status >= 500) {
                     throw new ProviderException(ProviderException.Kind.SERVER,
-                            "Erro do servidor da API (HTTP " + status + "): " + snippet);
+                            "Erro do servidor da API (HTTP " + status + ")" + suffix);
                 }
                 throw new ProviderException(ProviderException.Kind.OTHER,
-                        "Resposta inesperada da API (HTTP " + status + "): " + snippet);
+                        "Resposta inesperada da API (HTTP " + status + ")" + suffix);
             }
         }
+    }
+
+    /**
+     * Extrai o motivo do erro informado pela API, ja redigido.
+     *
+     * <p>Provedores respondem erros em JSON, como
+     * {@code {"error":{"message":"..."}}}; mostrar esse motivo ajuda a
+     * distinguir chave invalida de modelo sem acesso, por exemplo. Nada de
+     * credenciais vaza: o texto passa pela politica de redacao.</p>
+     */
+    static String errorDetail(String body) {
+        if (body == null || body.isBlank()) return "";
+        String message = "";
+        try {
+            com.google.gson.JsonElement parsed = com.minecopilot.util.Json.parse(body);
+            if (parsed.isJsonObject()) {
+                com.google.gson.JsonObject root = parsed.getAsJsonObject();
+                com.google.gson.JsonElement error = root.get("error");
+                if (error != null && error.isJsonObject()) {
+                    message = com.minecopilot.util.Json.str(error.getAsJsonObject(), "message", "");
+                } else if (error != null && error.isJsonPrimitive()) {
+                    message = error.getAsString();
+                } else {
+                    message = com.minecopilot.util.Json.str(root, "message", "");
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // corpo nao e JSON: usa o texto cru abaixo
+        }
+        if (message.isBlank()) message = body;
+        message = com.minecopilot.security.Redaction.redact(message).replaceAll("\\s+", " ").trim();
+        return message.length() > 240 ? message.substring(0, 240) + "…" : message;
     }
 }

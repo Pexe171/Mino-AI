@@ -5,6 +5,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 ## [0.1.0] - 2026-12-22
 
 ### Corrigido
+- Cosmos Pro: o provedor falava o formato OpenAI, mas a API usa a Messages API
+  (Anthropic) — por isso toda requisicao voltava 403. Agora o Cosmos Pro herda
+  `AnthropicProvider` (autenticacao Bearer), com papeis alternados, resultados de
+  ferramenta agrupados e descarte de `tool_use` orfao apos corte de historico.
+- Mensagens de erro HTTP agora mostram o motivo informado pela API (por exemplo,
+  modelo sem acesso para a chave), sempre redigido, em vez de um 403 generico.
 - Fundo das telas do chat e de configuracao: removido o desfoque/textura de menu do Minecraft
   que ofuscava o mundo; agora o jogo aparece atras com um leve escurecimento.
 - Declaracao de dependencia do NeoForge: o mod exigia 21.1.268 e recusava modpacks na mesma
@@ -51,5 +57,4 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 ### Pendente
 - TTS completo (sintese e reproducao).
 - Construcao autonoma de estruturas e combate avancado (escudo, pocao).
-- Tela de configuracao customizada de provedores dentro do jogo.
 - Provedores de embeddings reais.

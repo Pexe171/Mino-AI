@@ -16,8 +16,9 @@ O PATH da maquina aponta para Java 8/17. O toolchain fixa Java 21 explicitamente
 e o wrapper roda com `JAVA_HOME` apontando para o JDK 21 instalado.
 
 ## D-004: Provedores como interface, nao hierarquia unica
-`AiProvider` e a unica dependencia do orquestrador. OpenAI-compatible cobre Cosmos Pro
-e endpoints locais; Gemini e Anthropic tem formatos proprios e implementacoes isoladas.
+`AiProvider` e a unica dependencia do orquestrador. OpenAI-compatible cobre endpoints
+locais; Cosmos Pro fala a Messages API e herda de `AnthropicProvider`; Gemini tem formato
+proprio e implementacao isolada.
 Isso evita um "if (provider == ...)" central.
 
 ## D-005: SQLite com fallback JSON

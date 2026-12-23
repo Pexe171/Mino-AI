@@ -45,18 +45,20 @@ O arquivo recebe permissao restrita (somente o dono) e deve ser mantido fora de 
 
 ### Configurando o Cosmos Pro
 
+O formato do endpoint do Cosmos Pro e o da Messages API (Anthropic); o mod ja fala esse formato.
+
 1. Abra `config/minecopilot-ai.toml`.
-2. Em `[providers.cosmospro]`, defina `endpoint` (URL fornecida pelo Cosmos Pro) e `model`.
-3. Coloque a chave em `minecopilot-secrets.json` sob `provider.cosmospro`.
+2. Em `[providers.cosmospro]`, defina `endpoint` (URL fornecida pelo Cosmos Pro, ex.: `https://br1-api.cosmospro.dev/v1`) e `model` (ex.: `claude-sonnet-5-5`).
+3. Coloque a chave em `minecopilot-secrets.json` sob `provider.cosmospro` (ou cole na tela de configuracoes dentro do jogo).
 4. Em `[general]`, mantenha `defaultProvider = "cosmospro"`.
 5. Use "testar conexao" na tela de configuracao para validar.
 
-Sem endpoint/credenciais, o provedor informa claramente que falta configuracao em vez de falhar em silencio.
+Sem endpoint/credenciais, o provedor informa claramente que falta configuracao em vez de falhar em silencio. Se a API recusar a requisicao, a mensagem mostra o motivo informado por ela (por exemplo, modelo sem acesso para a sua chave).
 
 ### Adicionando outro provedor
 
 - Provedores prontos: escolha o id em `[providers.<id>]` (`openai`, `gemini`, `anthropic`, `openai_compatible`) e informe `endpoint`, `model` e a chave correspondente.
-- Provedor novo: implemente `AiProvider` (ou estenda `OpenAiCompatibleProvider`) e registre em `ProviderRegistry`. Nenhum codigo existente precisa mudar.
+- Provedor novo: implemente `AiProvider` (ou estenda `OpenAiCompatibleProvider` / `AnthropicProvider`) e registre em `ProviderRegistry`. Nenhum codigo existente precisa mudar.
 
 ## Uso do chat
 

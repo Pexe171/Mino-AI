@@ -3,7 +3,7 @@
 Este documento e honesto por definicao: lista o que ainda nao esta pronto e por que.
 
 ## Funcionalidades implementadas e validadas por testes automatizados
-- Formatos de requisicao/resposta dos provedores compativeis com OpenAI (inclui Cosmos Pro).
+- Formatos de requisicao/resposta dos provedores compativeis com OpenAI, da Messages API (Anthropic e Cosmos Pro) e do Gemini.
 - Validacao de schema das ferramentas, niveis de permissao e confirmacao.
 - Confirmacao de acoes perigosas: registro por jogador, aprovacao, negacao, expiracao
   e limpeza no desligamento (nunca assume aprovacao sem resposta).
@@ -35,7 +35,7 @@ Este documento e honesto por definicao: lista o que ainda nao esta pronto e por 
 - **Traducao remota de voz**: a deteccao de idioma e local; a traducao depende de servico externo.
 - **Tela customizada de configuracao de provedores no jogo** (as configs TOML funcionam
   e a tela padrao do NeoForge esta disponivel).
-- **Integracao Cosmos Pro oficial**: pronta para receber endpoint/credenciais;
-  sem documento oficial, usa o formato compativel com OpenAI.
+- **Integracao Cosmos Pro oficial**: usa a Messages API no endpoint configurado pelo
+  jogador; sem documento publico, o formato foi validado contra a API real.
 - **Embeddings reais**: a busca semantica funciona quando embeddings forem fornecidos;
   nenhum provedor de embeddings foi integrado ainda (a busca textual cobre o uso atual).

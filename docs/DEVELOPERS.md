@@ -22,7 +22,7 @@ src/main/java/com/minecopilot/
 ├── net/                      pacotes cliente<->servidor
 ├── provider/                 interface AiProvider + implementacoes
 │   ├── anthropic/            Messages API
-│   ├── cosmos/               Cosmos Pro (compativel com OpenAI)
+│   ├── cosmos/               Cosmos Pro (Messages API)
 │   ├── gemini/               generateContent
 │   ├── http/                 transporte HTTP compartilhado
 │   └── openai/               chat completions + registro de executores
