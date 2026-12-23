@@ -1,6 +1,7 @@
 package com.minecopilot.companion;
 
 import com.minecopilot.MineCopilot;
+import com.minecopilot.config.GeneralConfig.Access;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
@@ -133,6 +134,37 @@ public final class MineIOCompanion extends PathfinderMob {
 
     private static void registerCommands(RegisterCommandsEvent event) {
         var command = Commands.literal("mineio").requires(source -> source.getEntity() instanceof ServerPlayer);
+        // Global settings belong to the local single-player owner. Never expose writes to AI tools.
+        var access = Commands.literal("acesso").requires(source ->
+                source.getEntity() instanceof ServerPlayer owner && !owner.server.isDedicatedServer()
+                && !owner.server.isPublished() && owner.server.isSingleplayerOwner(owner.getGameProfile()));
+        access.executes(context -> {
+            for (Access option : Access.values()) {
+                context.getSource().sendSuccess(() -> Component.literal(option.label + " " +
+                        (option.enabled() ? "ativada" : "desativada") + " | /mineio acesso " +
+                        option.command + " ligar ou desligar"), false);
+            }
+            return 1;
+        });
+        for (Access option : Access.values()) {
+            var setting = Commands.literal(option.command);
+            for (boolean enable : new boolean[] {true, false}) {
+                setting.then(Commands.literal(enable ? "ligar" : "desligar").executes(context -> {
+                    var source = context.getSource();
+                    try {
+                        option.update(enable);
+                    } catch (RuntimeException error) {
+                        source.sendFailure(Component.literal("Falha ao salvar minecopilot-general.toml"));
+                        return 0;
+                    }
+                    source.sendSuccess(() -> Component.literal(option.label +
+                            (enable ? " ativada" : " desativada") + " neste perfil."), false);
+                    return 1;
+                }));
+            }
+            access.then(setting);
+        }
+        command.then(access);
         command.then(Commands.literal("parar").executes(context -> {
             var owner = context.getSource().getPlayerOrException();
             var service = com.minecopilot.ServerLifecycle.get(owner.server);

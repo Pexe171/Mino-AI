@@ -50,6 +50,9 @@ public final class AgentTaskTool implements CopilotTool {
         }
         if ("minerar".equals(action) && (!args.containsKey("y") || !(args.get("bloco") instanceof String block)
                 || block.isBlank())) throw new ToolValidationException("Faltam y e bloco");
+        if ("minerar".equals(action) && !GeneralConfig.allowMining()) {
+            throw new ToolValidationException("Mineração desativada em config/minecopilot-general.toml [autonomy] allowMining=false. Não repita a solicitação.");
+        }
         if ("retomar".equals(action)) {
             try { java.util.UUID.fromString((String) args.getOrDefault("id", "")); }
             catch (IllegalArgumentException bad) { throw new ToolValidationException("ID de tarefa inválido"); }

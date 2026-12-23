@@ -25,6 +25,7 @@ public final class ClientInput {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null) ClientPayloadHandlers.setThinking(false);
         while (KeyBindings.OPEN_CHAT.consumeClick()) {
             if (mc.screen == null && mc.player != null) {
                 mc.setScreen(new ChatScreen());
@@ -32,6 +33,7 @@ public final class ClientInput {
         }
         while (KeyBindings.EMERGENCY_STOP.consumeClick()) {
             if (mc.getConnection() != null) {
+                ClientPayloadHandlers.setThinking(false);
                 PacketDistributor.sendToServer(new EmergencyStopPayload());
             }
         }

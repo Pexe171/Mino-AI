@@ -2,6 +2,8 @@ package com.minecopilot.game;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.minecopilot.MineCopilot;
+import com.mojang.serialization.JsonOps;
 import com.minecopilot.util.Json;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -74,9 +76,11 @@ public final class GameLookup {
         List<RecipeHolder<?>> out = new ArrayList<>();
         ItemStack target = new ItemStack(result);
         for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
-            ItemStack output = holder.value().getResultItem(server.registryAccess());
-            if (!output.isEmpty() && output.is(target.getItem())) {
-                out.add(holder);
+            try {
+                ItemStack output = holder.value().getResultItem(server.registryAccess());
+                if (!output.isEmpty() && output.is(target.getItem())) out.add(holder);
+            } catch (RuntimeException error) {
+                MineCopilot.LOGGER.debug("Resultado de receita indisponível {}", holder.id(), error);
             }
         }
         return out;
@@ -86,19 +90,35 @@ public final class GameLookup {
     public static List<RecipeHolder<?>> recipesUsing(MinecraftServer server, Item ingredient) {
         List<RecipeHolder<?>> out = new ArrayList<>();
         for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
-            Recipe<?> recipe = holder.value();
-            for (Ingredient ing : recipe.getIngredients()) {
-                if (ing.isEmpty()) continue;
-                for (ItemStack stack : ing.getItems()) {
-                    if (stack.getItem() == ingredient) {
-                        out.add(holder);
-                        break;
-                    }
+            try {
+                var recipe = holder.value();
+                var inputs = recipe.getIngredients();
+                boolean matches = inputs.stream().anyMatch(ing -> contains(ing, ingredient));
+                if (!matches && inputs.isEmpty() && holder.id().getNamespace().equals("wandrous")) {
+                    matches = inscribing(server, recipe).map(data -> data.get("on_slate"))
+                            .flatMap(slate -> Ingredient.CODEC.parse(
+                                    server.registryAccess().createSerializationContext(JsonOps.INSTANCE), slate).result())
+                            .map(ing -> contains(ing, ingredient)).orElse(false);
                 }
-                if (out.contains(holder)) break;
+                if (matches) out.add(holder);
+            } catch (RuntimeException error) {
+                MineCopilot.LOGGER.debug("Ingredientes indisponíveis {}", holder.id(), error);
             }
         }
         return out;
+    }
+
+    private static boolean contains(Ingredient input, Item item) {
+        if (input.isEmpty()) return false;
+        for (ItemStack stack : input.getItems()) if (stack.is(item)) return true;
+        return false;
+    }
+
+    private static Optional<JsonObject> inscribing(MinecraftServer server, Recipe<?> recipe) {
+        var serializer = BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer());
+        if (serializer == null || !"wandrous:arcane_inscribing".equals(serializer.toString())) return Optional.empty();
+        var ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        return Recipe.CODEC.encodeStart(ops, recipe).result().filter(e -> e.isJsonObject()).map(e -> e.getAsJsonObject());
     }
 
     /** Serializa uma receita para o modelo em formato compacto e legivel. */
@@ -106,7 +126,15 @@ public final class GameLookup {
         Recipe<?> recipe = holder.value();
         JsonObject out = Json.object();
         out.addProperty("id", holder.id().toString());
-        out.addProperty("tipo", BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()).toString());
+        // Some custom recipes expose a transient RecipeType but a registered serializer.
+        var type = recipe.getType();
+        var typeId = type == null ? null : BuiltInRegistries.RECIPE_TYPE.getKey(type);
+        if (typeId == null) {
+            var serializer = recipe.getSerializer();
+            typeId = serializer == null ? null : BuiltInRegistries.RECIPE_SERIALIZER.getKey(serializer);
+            if (typeId != null) out.addProperty("origem_tipo", "serializador");
+        }
+        out.addProperty("tipo", typeId == null ? "desconhecido" : typeId.toString());
         ItemStack result = recipe.getResultItem(server.registryAccess());
         if (!result.isEmpty()) {
             JsonObject r = Json.object();
@@ -128,6 +156,16 @@ public final class GameLookup {
             ing.add("opcoes", options);
             ingredients.add(ing);
         }
+        if (ingredients.isEmpty() && holder.id().getNamespace().equals("wandrous")) {
+            inscribing(server, recipe).ifPresent(raw -> {
+                var details = Json.object();
+                for (String field : List.of("glyphs","on_slate","tier","ticks")) {
+                    if (raw.has(field)) details.add(field, raw.get(field));
+                }
+                out.add("inscricao", details);
+            });
+        }
+        if (ingredients.isEmpty() && !out.has("inscricao")) out.addProperty("ingredientes_disponiveis", false);
         out.add("ingredientes", ingredients);
         return out;
     }

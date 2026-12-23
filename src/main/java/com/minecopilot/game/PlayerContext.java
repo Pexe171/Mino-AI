@@ -56,8 +56,11 @@ public final class PlayerContext {
             if (biome != null) out.addProperty("bioma", biome.toString());
         }
 
+        out.addProperty("inventario_visivel", GeneralConfig.shareInventory());
         if (GeneralConfig.shareInventory()) {
             out.add("inventario", inventory(player));
+        } else {
+            out.addProperty("inventario_oculto", "config/minecopilot-general.toml [privacy] shareInventory=false");
         }
 
         if (GeneralConfig.shareLookedAt()) {

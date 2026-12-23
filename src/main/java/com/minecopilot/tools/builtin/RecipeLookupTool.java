@@ -60,14 +60,21 @@ public final class RecipeLookupTool implements CopilotTool {
                 : GameLookup.recipesFor(server, item.get());
 
         JsonArray array = new JsonArray();
-        int max = Math.min(recipes.size(), 20);
-        for (int i = 0; i < max; i++) {
-            array.add(GameLookup.recipeToJson(server, recipes.get(i)));
+        int skipped = 0;
+        for (var recipe : recipes) {
+            if (array.size() >= 20) break;
+            try {
+                array.add(GameLookup.recipeToJson(server, recipe));
+            } catch (RuntimeException error) {
+                skipped++;
+            }
         }
+        if (!recipes.isEmpty() && array.isEmpty()) return ToolResult.error("Receitas encontradas mas sem detalhes legíveis");
         JsonObject data = Json.object();
         data.addProperty("item", GameLookup.itemId(item.get()));
         data.addProperty("nome", GameLookup.itemName(item.get()));
         data.addProperty("total", recipes.size());
+        data.addProperty("detalhes_indisponiveis", skipped);
         data.add("receitas", array);
         String message = recipes.isEmpty()
                 ? "Nenhuma receita " + (("ingrediente".equals(mode)) ? "usa" : "produz")

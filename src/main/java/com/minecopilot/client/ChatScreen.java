@@ -110,6 +110,7 @@ public final class ChatScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        refresh();
         if (!typingEnabled) {
             typingEnabled = focusOnFirstChance();
         }
@@ -187,7 +188,20 @@ public final class ChatScreen extends Screen {
         int lineY = top + HEADER_HEIGHT;
         graphics.hLine(panelLeft + PADDING, panelLeft + panelWidth - PADDING, lineY - 2, 0x30FFFFFF);
 
-        drawConversation(graphics, lineY, footerTop - PADDING);
+        String action = ClientPayloadHandlers.pendingConfirmation();
+        if (!action.isEmpty()) {
+            int space = panelWidth - 2 * PADDING;
+            var details = font.split(Component.literal(action), space);
+            int y = lineY + 2;
+            graphics.drawString(font, fit("Aprovar ou recusar em " + ClientPayloadHandlers.secondsRemaining()
+                    + " s", space), panelLeft + PADDING, y, COLOR_CONFIRM);
+            for (var line : details) {
+                y += font.lineHeight + 1;
+                graphics.drawString(font, line, panelLeft + PADDING, y, 0xFFFFFF);
+            }
+            lineY = y + font.lineHeight + GAP;
+        }
+        if (lineY < footerTop - PADDING) drawConversation(graphics, lineY, footerTop - PADDING);
 
         super.render(graphics, mouseX, mouseY, partialTick);
     }

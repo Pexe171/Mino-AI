@@ -28,7 +28,7 @@ public final class ScanSurroundingsTool implements CopilotTool {
         return """
                 {"type":"object","properties":{
                   "raio":{"type":"integer","description":"Raio horizontal em blocos (2-24)","minimum":2,"maximum":24},
-                  "bloco":{"type":"string","description":"Id de bloco a localizar, ex: minecraft:diamond_ore (opcional)"}
+                  "bloco":{"type":"string","description":"ID exato ou #minecraft:logs para bases prováveis de árvores em ordem de distância"}
                 }}
                 """;
     }
@@ -47,9 +47,23 @@ public final class ScanSurroundingsTool implements CopilotTool {
         Perception.Snapshot snapshot = Perception.scan(observer, radius, block);
         JsonObject data = Perception.toJson(observer, snapshot);
         data.addProperty("origem", bot == null ? "jogador" : "MINO");
+        data.addProperty("mineracao_habilitada", com.minecopilot.config.GeneralConfig.allowMining()
+                && com.minecopilot.config.GeneralConfig.autonomyEnabled());
         if (!block.isBlank()) {
             var array = new com.google.gson.JsonArray();
-            snapshot.interestingBlocks().forEach(p -> array.add(p.getX() + "," + p.getY() + "," + p.getZ()));
+            if ("#minecraft:logs".equals(block)) {
+                for (var pos : snapshot.interestingBlocks().stream().limit(8).toList()) {
+                    var candidate = new JsonObject();
+                    var log = observer.level().getBlockState(pos).getBlock();
+                    candidate.addProperty("bloco", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(log).toString());
+                    candidate.addProperty("x",pos.getX());
+                    candidate.addProperty("y",pos.getY());
+                    candidate.addProperty("z",pos.getZ());
+                    array.add(candidate);
+                }
+            } else {
+                snapshot.interestingBlocks().forEach(p -> array.add(p.getX() + "," + p.getY() + "," + p.getZ()));
+            }
             data.add("blocos_encontrados", array);
         }
         String summary = "Lava: " + snapshot.hazards().size()

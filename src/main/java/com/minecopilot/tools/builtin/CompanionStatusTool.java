@@ -11,7 +11,7 @@ import java.util.Map;
 
 public final class CompanionStatusTool implements CopilotTool {
     public String name() { return "companion_status"; }
-    public String description() { return "Estado, recursos e tarefa mais recente do robô do solicitante."; }
+    public String description() { return "Estado do MINO, sua própria mochila, equipamentos, mineração e tarefa. Use para perguntas sobre o inventário do assistente."; }
     public String parametersSchema() { return "{\"type\":\"object\",\"properties\":{}}"; }
     public PermissionLevel permission() { return PermissionLevel.READ; }
 
@@ -25,13 +25,31 @@ public final class CompanionStatusTool implements CopilotTool {
             data.addProperty("posicao", bot.blockPosition().toShortString());
         }
         if (entry.task != null) data.add("tarefa", Json.parseObject(entry.task.result().dataJson()));
-        var resources = Json.object();
-        for (var stack : entry.inventory.getItems()) {
-            if (stack.isEmpty()) continue;
-            String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-            resources.addProperty(id, entry.inventory.countItem(stack.getItem()));
+        data.addProperty("mineracao_habilitada", GeneralConfig.autonomyEnabled() && GeneralConfig.allowMining());
+        if (!GeneralConfig.allowMining()) data.addProperty("bloqueio_mineracao", "config/minecopilot-general.toml [autonomy] allowMining=false");
+        data.addProperty("mochila_visivel", GeneralConfig.shareCompanionInventory());
+        if (GeneralConfig.shareCompanionInventory()) {
+            var resources = Json.object();
+            var slots = new com.google.gson.JsonArray();
+            var inventory = entry.inventory;
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                var stack = inventory.getItem(i);
+                if (stack.isEmpty()) continue;
+                String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                resources.addProperty(id, inventory.countItem(stack.getItem()));
+                var detail = Json.object();
+                detail.addProperty("slot", i);
+                detail.addProperty("item", id);
+                detail.addProperty("nome", stack.getHoverName().getString());
+                detail.addProperty("quantidade", stack.getCount());
+                if (stack.isDamageableItem()) detail.addProperty("durabilidade", stack.getMaxDamage() - stack.getDamageValue());
+                slots.add(detail);
+            }
+            data.add("recursos", resources);
+            data.add("mochila", slots);
+        } else {
+            data.addProperty("mochila_oculta", "config/minecopilot-general.toml [privacy] shareCompanionInventory=false");
         }
-        if (GeneralConfig.shareInventory()) data.add("recursos", resources);
         return ToolResult.ok("Estado do MINO", Json.toJson(data));
     }
 }

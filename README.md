@@ -88,7 +88,7 @@ Ao entrar em um mundo, o MineCopilot:
 
 A indexacao roda em segundo plano e nao trava o jogo. Mods adicionados ou removidos sao reindexados na proxima entrada no mundo.
 
-## MINO AI · Fase 8 · 0.2.0-alpha.1
+## MINO AI · Fase 8 · 0.2.0-alpha.2
 
 1. Use `/mineio chamar` em um local com espaço livre. `/mineio seguir`, `/mineio esperar` e `/mineio dispensar` controlam o companheiro ocioso.
 2. Clique nele com o botão direito. As três primeiras linhas são os 27 espaços da mochila. A última linha contém mão principal, mão secundária, pés, pernas, peito e cabeça. Os três espaços finais ficam bloqueados. A armadura fica armazenada, sem bônus de combate.
@@ -98,6 +98,20 @@ A indexacao roda em segundo plano e nao trava o jogo. Mods adicionados ou removi
 6. Após reconectar, chame o MINO de novo. Se uma tarefa estiver pausada, peça que ele consulte `companion_status` e retome pelo ID. A retomada exige confirmação e revalidação. Para abandonar a tarefa, use a parada de emergência.
 
 A posição e o inventário do jogador continuam separados. O modo de seguir fica suspenso após uma tarefa. Para acompanhar o jogador novamente, use `/mineio seguir`. O relatório está em [Adventure-Fase8/Fase8.md](Adventure-Fase8/Fase8.md).
+
+### Acessos e coleta de madeira
+
+Em um mundo individual fechado para LAN, o dono pode consultar `/mineio acesso`. Estas opções ficam gravadas no perfil e valem para os mundos desse perfil. Troque `ligar` por `desligar` para revogar.
+
+| Comando | Efeito |
+|---|---|
+| `/mineio acesso inventario ligar` | Permite que a IA consulte os itens do jogador. |
+| `/mineio acesso mochila ligar` | Permite que a IA consulte os itens e o desgaste dos equipamentos do MINO. |
+| `/mineio acesso mineracao ligar` | Habilita mineração supervisionada. Cada tarefa continua sujeita à confirmação. |
+
+As duas opções de inventário permitem o envio dos dados solicitados ao provedor de IA. Elas correspondem a `shareInventory` e `shareCompanionInventory` em `[privacy]` e começam desligadas em uma instalação nova.
+
+Ao pedir madeira, o MINO pode buscar bases de árvores pelo filtro `#minecraft:logs`. A busca usa o solo, os troncos e a copa como indícios. Confira bloco, coordenadas e quantidade antes de aprovar. Se receber um aviso durante o jogo, abra o assistente com `K` ou a tecla configurada para revisar o pedido. O prazo é de três minutos.
 
 ## Executor e permissoes
 

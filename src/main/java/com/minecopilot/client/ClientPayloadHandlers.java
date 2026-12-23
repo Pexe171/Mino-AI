@@ -12,6 +12,7 @@ public final class ClientPayloadHandlers {
     private static final List<ChatEntry> HISTORY = new ArrayList<>();
     private static volatile boolean thinking;
     private static volatile String pendingConfirmation = "";
+    private static long deadline;
     private static volatile ProviderStatus LAST_STATUS;
 
     private ClientPayloadHandlers() {}
@@ -24,6 +25,7 @@ public final class ClientPayloadHandlers {
                     append(new ChatEntry(ChatEntry.Kind.SYSTEM, payload.text(), ""));
                 }
                 case "response" -> {
+                    pendingConfirmation = "";
                     thinking = false;
                     append(new ChatEntry(ChatEntry.Kind.ASSISTANT, payload.text(), payload.actions()));
                     if (!payload.metrics().isBlank()) {
@@ -34,6 +36,7 @@ public final class ClientPayloadHandlers {
                     }
                 }
                 case "error" -> {
+                    pendingConfirmation = "";
                     thinking = false;
                     append(new ChatEntry(ChatEntry.Kind.ERROR, payload.text(), ""));
                 }
@@ -49,6 +52,13 @@ public final class ClientPayloadHandlers {
     public static void handleConfirmRequest(ConfirmRequestPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             pendingConfirmation = payload.description();
+            deadline = net.minecraft.Util.getMillis() + com.minecopilot.assistant.AssistantService.CONFIRMATION_TTL_MILLIS;
+            var client = net.minecraft.client.Minecraft.getInstance();
+            if (client.player != null && !(client.screen instanceof ChatScreen)) {
+                var key = KeyBindings.OPEN_CHAT.getTranslatedKeyMessage().getString();
+                client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                        "MINO aguarda confirmação. Abra o assistente com " + key + " para revisar a ação."), false);
+            }
             append(new ChatEntry(ChatEntry.Kind.CONFIRM,
                     "Confirmar: " + payload.description() + " (" + payload.toolName() + ")", ""));
             refreshScreen();
@@ -96,6 +106,7 @@ public final class ClientPayloadHandlers {
 
     /** Resposta a confirmacao pendente (botoes da tela). */
     static void answerConfirmation(boolean approved) {
+        if (pendingConfirmation().isEmpty()) return;
         pendingConfirmation = "";
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                 new com.minecopilot.net.ConfirmationReplyPayload(approved));
@@ -104,7 +115,15 @@ public final class ClientPayloadHandlers {
         refreshScreen();
     }
 
+    static long secondsRemaining() {
+        return Math.max(0, deadline - net.minecraft.Util.getMillis() + 999) / 1000;
+    }
+
     static String pendingConfirmation() {
+        if (!pendingConfirmation.isEmpty() && secondsRemaining() == 0) {
+            pendingConfirmation = "";
+            append(new ChatEntry(ChatEntry.Kind.SYSTEM, "Prazo de confirmação esgotado.", ""));
+        }
         return pendingConfirmation;
     }
 
@@ -145,5 +164,6 @@ public final class ClientPayloadHandlers {
 
     static void setThinking(boolean value) {
         thinking = value;
+        if (!value) pendingConfirmation = "";
     }
 }

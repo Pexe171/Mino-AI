@@ -12,6 +12,7 @@ public final class GeneralConfig {
     private static final ModConfigSpec.BooleanValue SHARE_POSITION;
     private static final ModConfigSpec.BooleanValue SHARE_BIOME;
     private static final ModConfigSpec.BooleanValue SHARE_INVENTORY;
+    private static final ModConfigSpec.BooleanValue SHARE_COMPANION_INVENTORY;
     private static final ModConfigSpec.BooleanValue SHARE_LOOKED_AT;
     private static final ModConfigSpec.BooleanValue SHARE_NEARBY_ENTITIES;
 
@@ -52,6 +53,8 @@ public final class GeneralConfig {
         SHARE_POSITION = builder.define("sharePosition", true);
         SHARE_BIOME = builder.define("shareBiome", true);
         SHARE_INVENTORY = builder.define("shareInventory", false);
+        SHARE_COMPANION_INVENTORY = builder.comment("Permite consultar a mochila do MINO sem liberar o inventário do jogador")
+                .define("shareCompanionInventory", false);
         SHARE_LOOKED_AT = builder.define("shareLookedAtBlock", true);
         SHARE_NEARBY_ENTITIES = builder.define("shareNearbyEntities", false);
         builder.pop();
@@ -97,11 +100,50 @@ public final class GeneralConfig {
 
     private GeneralConfig() {}
 
+    public enum Access {
+        PLAYER("inventario", "Consulta do inventário do jogador pela IA"),
+        COMPANION("mochila", "Consulta da mochila do MINO pela IA"),
+        MINING("mineracao", "Mineração com confirmação");
+
+        public final String command;
+        public final String label;
+
+        Access(String command, String label) {
+            this.command = command;
+            this.label = label;
+        }
+
+        private ModConfigSpec.BooleanValue setting() {
+            return switch (this) {
+                case PLAYER -> SHARE_INVENTORY;
+                case COMPANION -> SHARE_COMPANION_INVENTORY;
+                case MINING -> ALLOW_MINER_BREAK;
+            };
+        }
+
+        public boolean enabled() { return setting().get(); }
+
+        public void update(boolean enabled) {
+            if (!SPEC.isLoaded()) throw new IllegalStateException("Configuração indisponível");
+            var flag = setting();
+            boolean before = flag.get();
+            if (enabled == before) return;
+            flag.set(enabled);
+            try {
+                SPEC.save();
+            } catch (RuntimeException error) {
+                flag.set(before);
+                throw error;
+            }
+        }
+    }
+
     public static boolean shareHealth() { return SHARE_HEALTH.get(); }
     public static boolean shareHunger() { return SHARE_HUNGER.get(); }
     public static boolean shareExperience() { return SHARE_EXPERIENCE.get(); }
     public static boolean sharePosition() { return SHARE_POSITION.get(); }
     public static boolean shareBiome() { return SHARE_BIOME.get(); }
+    public static boolean shareCompanionInventory() { return SHARE_COMPANION_INVENTORY.get(); }
     public static boolean shareInventory() { return SHARE_INVENTORY.get(); }
     public static boolean shareLookedAt() { return SHARE_LOOKED_AT.get(); }
     public static boolean shareNearbyEntities() { return SHARE_NEARBY_ENTITIES.get(); }

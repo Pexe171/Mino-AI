@@ -1,5 +1,6 @@
 package com.minecopilot.knowledge.neoforge;
 
+import com.minecopilot.MineCopilot;
 import com.minecopilot.knowledge.KnowledgeEntry;
 import com.minecopilot.knowledge.KnowledgeKind;
 import com.minecopilot.knowledge.ModInfo;
@@ -48,14 +49,18 @@ public final class RecipeModAdapter implements ModAdapter {
         for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
             String id = holder.id().toString();
             if (!id.startsWith(mod.modId() + ":")) continue;
-            ItemStack result = holder.value().getResultItem(server.registryAccess());
-            if (result.isEmpty()) continue;
-            var recipe = com.minecopilot.game.GameLookup.recipeToJson(server, holder);
-            out.add(new KnowledgeEntry("recipe:" + id, KnowledgeKind.RECIPE, mod.modId(), mod.version(),
-                    "Receita de " + result.getHoverName().getString(),
-                    "Receita " + id + " produz " + result.getCount() + "x "
-                            + result.getHoverName().getString(),
-                    Json.toJson(recipe)));
+            try {
+                ItemStack result = holder.value().getResultItem(server.registryAccess());
+                if (result.isEmpty()) continue;
+                var recipe = com.minecopilot.game.GameLookup.recipeToJson(server, holder);
+                out.add(new KnowledgeEntry("recipe:" + id, KnowledgeKind.RECIPE, mod.modId(), mod.version(),
+                        "Receita de " + result.getHoverName().getString(),
+                        "Receita " + id + " produz " + result.getCount() + "x "
+                                + result.getHoverName().getString(),
+                        Json.toJson(recipe)));
+            } catch (RuntimeException error) {
+                MineCopilot.LOGGER.warn("Receita {} ignorada durante a indexação ({})", id, error.getClass().getSimpleName());
+            }
         }
         return out;
     }

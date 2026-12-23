@@ -9,6 +9,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -49,8 +51,9 @@ public final class Perception {
         ResourceLocation filter = blockFilter == null || blockFilter.isBlank()
                 ? null : ResourceLocation.tryParse(blockFilter);
 
+        boolean trees = "#minecraft:logs".equals(blockFilter);
+        var exact = filter == null ? null : BuiltInRegistries.BLOCK.getOptional(filter).orElse(null);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        outer:
         for (int dy = -6; dy <= 6; dy++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
@@ -62,14 +65,16 @@ public final class Perception {
                         if (hazards.size() < 64) hazards.add(cursor.immutable());
                         continue;
                     }
-                    if (filter != null && state.is(BuiltInRegistries.BLOCK.get(filter))) {
+                    if (trees ? state.is(BlockTags.LOGS) && treeBase(player, cursor)
+                            : exact != null && state.is(exact)) {
                         interesting.add(cursor.immutable());
-                        if (interesting.size() >= 64) break outer;
                     }
                 }
             }
         }
 
+        interesting.sort(java.util.Comparator.comparingDouble(center::distSqr));
+        if (interesting.size() > 64) interesting.subList(64,interesting.size()).clear();
         AABB box = player.getBoundingBox().inflate(r);
         List<Entity> hostiles = new ArrayList<>();
         List<Entity> passives = new ArrayList<>();
@@ -84,6 +89,27 @@ public final class Perception {
             }
         }
         return new Snapshot(hazards, hostiles, passives, drops, interesting);
+    }
+
+    // A hint for the model, never authorization to break the block.
+    private static boolean treeBase(LivingEntity observer, BlockPos pos) {
+        var level = observer.level();
+        if (!level.getBlockState(pos.below()).is(BlockTags.DIRT)
+                || !level.getBlockState(pos.above()).is(BlockTags.LOGS)) return false;
+        for (int y = 2; y <= 14; y++) {
+            var top = pos.above(y);
+            for (var face : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                var side = top.relative(face);
+                if (level.hasChunkAt(side) && naturalLeaves(level.getBlockState(side))) return true;
+            }
+            var state = level.getBlockState(top);
+            if (!state.is(BlockTags.LOGS)) return naturalLeaves(state);
+        }
+        return false;
+    }
+
+    private static boolean naturalLeaves(BlockState state) {
+        return state.is(BlockTags.LEAVES) && !state.getOptionalValue(LeavesBlock.PERSISTENT).orElse(false);
     }
 
     /** Serializa o snapshot para o modelo (compacto, com distancias). */

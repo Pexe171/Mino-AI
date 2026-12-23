@@ -100,7 +100,8 @@ public final class CompanionTaskManager {
             task.targets.add(pos.asLong());
             return null;
         }
-        if (!GeneralConfig.allowMining() || !args.containsKey("y")) return "Mineração desativada ou falta y";
+        if (!GeneralConfig.allowMining()) return "Mineração desativada em config/minecopilot-general.toml [autonomy] allowMining=false";
+        if (!args.containsKey("y")) return "Falta a coordenada y do bloco";
         task.requested = (int) args.getOrDefault("max_blocos", 1);
         task.resource = (String) args.getOrDefault("bloco", "");
         var state = bot.level().getBlockState(pos);

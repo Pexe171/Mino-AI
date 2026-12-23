@@ -4,6 +4,16 @@
 
 O MINO quebrou oito blocos de pedra, guardou oito pedregulhos, gastou oito pontos da própria picareta e voltou ao destino. O jogador permaneceu na posição inicial e não recebeu pedregulhos. No cenário com duas maçãs para uma solicitação de seis, a mochila recebeu duas e a tarefa terminou em falha parcial. Os testes críticos automatizados passaram. A versão permanece em validação local.
 
+## Atualização 0.2.0-alpha.2 · 23/12/2026
+
+O registro de uma partida no Arcana apontou falha na indexação de receitas do Wandrous. A sessão também mostrou consultas de inventário ocultas pela configuração, mineração desativada e uma confirmação expirada. A versão 0.2.0-alpha.2 separa os acessos aos dois inventários, informa o motivo de bloqueios, filtra bases prováveis de árvores e mostra um aviso de aprovação com prazo. O dono do mundo individual pode ajustar as permissões com `/mineio acesso`.
+
+A integração com Wandrous usa o serializador quando o tipo não tem registro. A consulta de inscrição inclui glifos, ingrediente, nível e duração quando disponíveis. A falha de uma receita fica isolada.
+
+- Build com 110 testes unitários aprovados. Três GameTests passaram no servidor isolado e na reabertura do mundo. O cenário novo verifica privacidade, bloqueio remoto, coleta de tronco e distinção entre poste sem folhas e árvore.
+- Um GameTest separado passou com Wandrous 1.3.1 e Modonomicon 1.120.4, incluindo a consulta de inscrição por item produzido e por ingrediente. Para reproduzir, use `./Adventure-Fase8/server-test.ps1 -WandrousJar 'caminho/para/wandrous-1.3.1.jar'` com o JAR do Modonomicon na mesma pasta. O script verifica a confirmação do GameTest mesmo se o Gradle retornar sucesso.
+- Validação com Java 21 e NeoForge 21.1.268. O teste de madeira usa uma árvore construída na estrutura de teste, encurta o atraso de coleta e chama a tarefa no servidor. A interface gráfica, a escolha do alvo pelo provedor real e o modpack completo na versão 21.1.248 ainda exigem verificação. Os dados e resultados a seguir registram a versão anterior.
+
 ## Ponto de partida
 
 O Git estava em `master`, no commit `5ee5151`, com alterações locais no companheiro 3D e arquivos de trabalho fora do Git. O backup anterior à intervenção está em `backups/fase8-20261222-231013.zip` com SHA-256 `5589580d6cb93422c9e4505cc62cb7757140c17ab8e61d221dd4f4d1491814ce`. O commit `07b9112` preserva a base do companheiro. O histórico anterior e os arquivos locais de trabalho foram mantidos.

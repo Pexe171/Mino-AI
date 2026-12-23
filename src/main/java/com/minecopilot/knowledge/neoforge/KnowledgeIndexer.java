@@ -64,7 +64,7 @@ public final class KnowledgeIndexer {
         ModDataSource source = ModDataSource.EMPTY;
         JarModDataSource jarSource = null;
         try {
-            if (!mod.jarPath().isBlank()) {
+            if (!mod.jarPath().isBlank() && java.nio.file.Files.isRegularFile(Path.of(mod.jarPath()))) {
                 jarSource = new JarModDataSource(Path.of(mod.jarPath()));
                 source = jarSource;
             }
