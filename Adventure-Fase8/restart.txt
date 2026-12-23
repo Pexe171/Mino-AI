@@ -1,0 +1,41 @@
+NeoForge 21.1.268 | Minecraft 1.21.1 | Java 21
+PASS spawn
+PASS stack limits
+PASS extract
+PASS owner support denied
+PASS robot support denied
+PASS missing block
+PASS radius denied
+PASS missing tool
+PASS cancel before first tick
+PASS other owner denied
+PASS stop
+PASS blocked pickup
+PASS full inventory
+PASS full gather
+PASS full mining
+PASS lava
+PASS partial pickup coletar COMPLETED (1/1) Resultado confirmado | Recebido: {minecraft:apple=1} inv=1 world=1 minecraft:apple
+PASS missing drop
+PASS two of six no false success
+PASS approaching contested item
+PASS picked by other player
+PASS sealed target
+PASS logout paused
+PASS resume revalidates target
+PASS break event protection
+PASS AI failure history and skip
+PASS AI bounded loop
+PASS AI cancel
+PASS deny mining
+PASS AI waits for execution
+PASS reboot storage
+PASS reboot tool
+PASS reboot pause
+PASS reboot identity objective and receipts
+PASS AI receives verified task [agent_task: minerar COMPLETED (8/8) Resultado confirmado | Recebido: {minecraft:cobblestone=8}]
+PASS eight real drops
+PASS player untouched
+PASS tool wear
+PASS walk home
+All 2 required tests passed
