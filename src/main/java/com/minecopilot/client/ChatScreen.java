@@ -137,6 +137,8 @@ public final class ChatScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         // Sem o fundo padrao do Minecraft (desfoque + textura de menu): o chat
         // precisa do mundo visivel atras, apenas levemente escurecido.
+        // renderBackground sobrescrito abaixo garante que super.render() nao
+        // redesenhe o desfoque por cima do painel.
         graphics.fillGradient(0, 0, this.width, this.height, 0x40101010, 0x80101010);
         int panelWidth = Math.min(this.width - 40, 520);
         int left = (this.width - panelWidth) / 2;
@@ -248,6 +250,19 @@ public final class ChatScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return !com.minecopilot.config.GeneralConfig.keepGameRunning();
+    }
+
+    /**
+     * Substitui o fundo padrao (desfoque + textura de menu).
+     *
+     * <p>{@code Screen.render} chama este metodo a cada quadro, depois do nosso
+     * desenho; se ele aplicasse o desfoque, o painel e o texto ficariam
+     * ofuscados por baixo. O escurecimento leve ja e desenhado no inicio de
+     * {@link #render}.</p>
+     */
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // intencionalmente vazio (sem desfoque e sem textura de menu)
     }
 
     void refresh() {

@@ -217,4 +217,10 @@ public final class ProviderConfigScreen extends Screen {
     public boolean isPauseScreen() {
         return !com.minecopilot.config.GeneralConfig.keepGameRunning();
     }
+
+    /** Mesmo motivo do chat: super.render() nao pode redesenhar o desfoque por cima. */
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // intencionalmente vazio
+    }
 }
