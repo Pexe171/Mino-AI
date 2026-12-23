@@ -1,0 +1,84 @@
+name: Publish to CurseForge
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: curseforge-${{ github.ref }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Check release tag
+        shell: bash
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The tag must match mod_version in gradle.properties (expected v$version)."
+            exit 1
+          fi
+
+      - name: Build and test
+        shell: bash
+        run: bash ./gradlew --no-daemon build
+
+      - name: Upload mod JAR
+        shell: bash
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: '1895988'
+          CURSEFORGE_RELEASE_TYPE: alpha
+        run: |
+          if [[ -z "$CURSEFORGE_TOKEN" ]]; then
+            echo '::error::Set the CURSEFORGE_TOKEN repository secret before pushing a release tag.'
+            exit 1
+          fi
+
+          version=${GITHUB_REF_NAME#v}
+          mod_id=$(sed -n 's/^mod_id=//p' gradle.properties | tr -d '\r')
+          minecraft_version=$(sed -n 's/^minecraft_version=//p' gradle.properties | tr -d '\r')
+          jar="build/libs/$mod_id-$version.jar"
+          if [[ ! -s "$jar" ]]; then
+            echo "::error::Expected mod JAR at $jar."
+            exit 1
+          fi
+
+          changelog=$(awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found=1; next }
+            found && /^## / { exit }
+            found { sub(/\r$/, ""); print }
+          ' CHANGELOG.md)
+          metadata=$(jq -cn \
+            --arg displayName "MineIO $version" \
+            --arg changelog "${changelog:-MineIO $version}" \
+            --arg minecraft "$minecraft_version" \
+            --arg releaseType "$CURSEFORGE_RELEASE_TYPE" \
+            '{displayName: $displayName, changelog: $changelog, changelogType: "markdown",
+              gameVersionNames: [$minecraft, "NeoForge", "Java 21"], releaseType: $releaseType}')
+
+          response=$(curl --fail-with-body --silent --show-error --connect-timeout 20 --max-time 300 \
+            --header "X-Api-Token: $CURSEFORGE_TOKEN" \
+            --form-string "metadata=$metadata" \
+            --form "file=@$jar;type=application/java-archive" \
+            "https://minecraft.curseforge.com/api/projects/$CURSEFORGE_PROJECT_ID/upload-file") || {
+              printf '%s\n' "$response"
+              exit 1
+            }
+          file_id=$(jq -er '.id | select(type == "number" and . > 0)' <<< "$response")
+          echo "CurseForge accepted file $file_id for project $CURSEFORGE_PROJECT_ID."
