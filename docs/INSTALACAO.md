@@ -3,7 +3,7 @@
 ## Requisitos
 
 - Minecraft **1.21.1**
-- **NeoForge 21.1.268** ou superior da linha 21.1
+- **NeoForge 21.1.x** (o mod é compilado contra 21.1.268 e aceita versões anteriores da mesma linha, como a 21.1.248 usada por vários modpacks)
 - Java 21 (o launcher do NeoForge ja cuida disso)
 - 4 GB de RAM recomendados
 

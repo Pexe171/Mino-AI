@@ -4,6 +4,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [0.1.0] - 2026-12-22
 
+### Corrigido
+- Declaracao de dependencia do NeoForge: o mod exigia 21.1.268 e recusava modpacks na mesma
+  linha 21.1.x (por exemplo 21.1.248). Agora aceita qualquer 21.1.x.
+
 ### Adicionado
 - Tela de configuracao do provedor dentro do jogo (botao Configuracoes no chat):
   provedor ativo, API Key (campo sempre mascarado), endpoint, modelo e teste de conexao.
